@@ -516,7 +516,7 @@ gotErrorAfterCreatingSong:
 			    runCrossloadPreflight(currentSong, preLoadedSong, currentPlaybackMode == &session,
 			                          playbackHandler.playbackState && currentPlaybackMode == &arrangement);
 			if (!plan.accepted) {
-				deluge::l10n::String reason;
+				deluge::l10n::String reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_NOT_SESSION_MODE;
 				switch (plan.rejectReason) {
 				case CrossloadRejectReason::NOT_SESSION_MODE:
 					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_NOT_SESSION_MODE;
