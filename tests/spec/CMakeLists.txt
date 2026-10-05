@@ -19,6 +19,7 @@ add_library(deluge_spec STATIC
 ../../src/deluge/dsp/trio/trio_fx.cpp
 ../../src/deluge/model/song/crossload_state.cpp
 ../../src/deluge/model/song/crossload_plan.cpp
+../../src/deluge/model/song/crossload_transfer.cpp
 ../32bit_unit_tests/mocks/mock_display.cpp
 ../32bit_unit_tests/mocks/mock_print.cpp
 )
