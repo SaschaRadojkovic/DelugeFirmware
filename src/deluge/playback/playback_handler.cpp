@@ -58,6 +58,7 @@
 #include "model/model_stack.h"
 #include "model/sample/sample_holder.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/crossload_runtime.h"
 #include "model/song/song.h"
 #include "model/sync.h"
 #include "playback/clock_output_scheduler.h"
@@ -1514,6 +1515,14 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	// Swap stuff over
 	AudioEngine::killAllVoices(true);
 	midiFollow.clearStoredClips(); // need to clear clip pointers stored for previous song
+
+	// A hard swap abandons any crossload state wholesale: the new song object
+	// knows nothing about it. Fresh machine (new crossload lifecycle), empty
+	// lock table (the old table's keys belonged to the destroyed song).
+	crossloadRuntime.lockTable.clear();
+	crossloadRuntime.sourceSong = nullptr;
+	crossloadRuntime.machine = CrossloadStateMachine{};
+
 	currentSong = preLoadedSong;
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	preLoadedSong = nullptr;

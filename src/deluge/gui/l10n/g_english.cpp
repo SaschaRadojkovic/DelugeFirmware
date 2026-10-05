@@ -363,6 +363,7 @@ Language english{
         {STRING_FOR_CANT_SAVE_WHILE_OVERDUBS_PENDING, "Can't save while overdubs pending"},
         {STRING_FOR_CANT_SAVE_DURING_TRANSITION, "Can't save during transition"},
         {STRING_FOR_TRACK_LOCKED_DURING_TRANSITION, "Track locked during transition"},
+        {STRING_FOR_TRANSITION_READY, "Transition ready"},
         {STRING_FOR_CROSSLOAD_REJECT_NOT_SESSION_MODE, "Crossload: not in session mode"},
         {STRING_FOR_CROSSLOAD_REJECT_ARRANGEMENT, "Crossload: arrangement is playing"},
         {STRING_FOR_CROSSLOAD_REJECT_RECORDING, "Crossload: recording is active"},
