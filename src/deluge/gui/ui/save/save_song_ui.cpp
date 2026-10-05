@@ -25,6 +25,8 @@
 #include "io/debug/log.h"
 #include "model/sample/sample.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/crossload_lock_policy.h"
+#include "model/song/crossload_runtime.h"
 #include "model/song/song.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/flash_storage.h"
@@ -51,6 +53,14 @@ SaveSongUI::SaveSongUI() {
 }
 
 bool SaveSongUI::opened() {
+	// Hard gate next to the entry-point guard in view.cpp: saving during a
+	// transition is locked (DESIGN-dj-mode.md V1 rules), and this also covers
+	// any future entry point that opens this UI directly.
+	if (crossloadSaveBlocked(crossloadRuntime.machine.state())) {
+		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_SAVE_DURING_TRANSITION));
+		return false;
+	}
+
 	outputTypeToLoad = OutputType::NONE;
 
 	// Grab screenshot of song, for saving, before qwerty drawn
