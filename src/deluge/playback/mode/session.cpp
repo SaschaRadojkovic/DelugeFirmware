@@ -2431,6 +2431,9 @@ traverseClips:
 					preLoadedSong = nullptr;
 					loadSongUI.deletedPartsOfOldSong = false;
 					swappedSong = true;
+					// Completion signal for LoadSongUI::performLoad's yield —
+					// doSongSwap sets the same mode (playback_handler.cpp).
+					currentUIMode = UI_MODE_LOADING_SONG_NEW_SONG_PLAYING;
 					return swappedSong;
 				}
 

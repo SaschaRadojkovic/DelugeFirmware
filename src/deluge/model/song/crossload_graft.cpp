@@ -108,6 +108,9 @@ void commitCrossloadGraft(Song* current, Song* source, const CrossloadPlan& plan
 
 	// Stage 1: session clips, with the plan's section remap (DESIGN 4.3
 	// Phase A). Objects move intact, so clip->output pointers stay valid.
+	// insertPointerAtIndex cannot allocate here: prepare reserved exactly
+	// these inserts via ensureEnoughSpaceAllocated (its Error return is
+	// therefore unreachable in this no-fail commit).
 	for (int32_t i = 0; i < source->sessionClips.getNumElements();) {
 		Clip* clip = source->sessionClips.getClipAtIndex(i);
 		clip->section = mappedSection(plan, clip->section);
@@ -184,6 +187,12 @@ void commitCrossloadGraft(Song* current, Song* source, const CrossloadPlan& plan
 } // namespace
 
 bool attemptCrossloadGraft(Song* currentSong, Song* preLoadedSong) {
+	// The runtime below (lock table clear + partial populate in prepare) may
+	// only be touched from a fresh NONE state; any other state falls back to
+	// the hard swap, which resets the runtime wholesale.
+	if (crossloadRuntime.machine.state() != CrossloadState::NONE) {
+		return false;
+	}
 	if (!crossloadTransitionModeEnabled()) {
 		return false;
 	}
@@ -209,6 +218,8 @@ bool attemptCrossloadGraft(Song* currentSong, Song* preLoadedSong) {
 	}
 
 	commitCrossloadGraft(currentSong, preLoadedSong, plan, prep);
+	// PREPARING -> OVERLAP is always legal; a rejection here would be an
+	// invariant break (the commit already ran).
 	crossloadRuntime.machine.transition(CrossloadState::OVERLAP);
 	crossloadRuntime.sourceSong = preLoadedSong;
 
