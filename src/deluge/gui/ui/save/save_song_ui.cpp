@@ -135,6 +135,13 @@ bool SaveSongUI::performSave(bool mayOverwrite) {
 		return false; // Card is mid-transfer - starting a save now would nest SD access
 	}
 
+	// Mirrors the entry-point guards: a crossload could have started while
+	// this browser was already open (DESIGN-dj-mode.md V1 rules).
+	if (crossloadSaveBlocked(crossloadRuntime.machine.state())) {
+		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_SAVE_DURING_TRANSITION));
+		return false;
+	}
+
 	if (currentSong->hasAnyPendingNextOverdubs()) {
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_OVERDUBS_PENDING));
 		return false;

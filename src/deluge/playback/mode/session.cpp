@@ -34,6 +34,8 @@
 #include "model/note/note_row.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
+#include "model/song/crossload_lock_policy.h"
+#include "model/song/crossload_runtime.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "playback/section_sequence.h"
@@ -333,6 +335,17 @@ void Session::doLaunch(bool isFillLaunch) {
 		if (clipWillTakeOutputAtLaunch(clip, clip->armState)) {
 
 			Output* output = clip->output;
+
+			// Crossload safety net (DESIGN-dj-mode.md 3.3): a still-locked new
+			// track must not launch. Unreachable normally (arming is gated in
+			// toggleClipStatus), so this fails closed.
+			CrossloadTrackLocks const* crossloadLocks = crossloadRuntime.lockTable.lookup(output);
+			if (crossloadLocks && !crossloadLocks->isLegacyCrossload
+			    && (crossloadLocks->launchBlocked || crossloadLocks->audioMuted
+			        || crossloadLocks->nonAudioMuted)) {
+				clip->armState = ArmState::OFF;
+				continue;
+			}
 
 			if (isFillLaunch && clip->launchStyle == LaunchStyle::FILL && output->getActiveClip()
 			    && output->getActiveClip()->launchStyle != LaunchStyle::FILL) {
@@ -1017,6 +1030,21 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 	// Not allowed if playing arrangement
 	if (playbackHandler.playbackState && currentPlaybackMode == &arrangement) {
 		return;
+	}
+
+	// Crossload (DESIGN-dj-mode.md 3.3): pressing a locked new track
+	// activates it — the locks are lifted atomically, then the normal launch
+	// path below runs. If activation is not possible (not in OVERLAP), the
+	// launch attempt is refused. Legacy tracks and unlocked tracks fall
+	// straight through. Disarming a playing/armed clip is never blocked.
+	if (!clip->activeIfNoSolo && clip->armState == ArmState::OFF) {
+		CrossloadTrackLocks* locks = crossloadRuntime.lockTable.lookup(clip->output);
+		if (locks && !locks->isLegacyCrossload && locks->launchBlocked
+		    && !activateCrossloadTrack(crossloadRuntime.machine.state(), *locks)) {
+			display->displayPopup(
+			    deluge::l10n::get(deluge::l10n::String::STRING_FOR_TRACK_LOCKED_DURING_TRANSITION));
+			return;
+		}
 	}
 
 	if (currentSong->sections[clip->section].num_repetitions != LAUNCH_EXCLUSIVE) {
