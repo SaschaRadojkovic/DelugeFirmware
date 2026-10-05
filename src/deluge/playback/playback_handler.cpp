@@ -58,6 +58,7 @@
 #include "model/model_stack.h"
 #include "model/sample/sample_holder.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/crossload_finish.h"
 #include "model/song/crossload_runtime.h"
 #include "model/song/song.h"
 #include "model/sync.h"
@@ -160,6 +161,11 @@ void PlaybackHandler::routine() {
 	    && (int32_t)(AudioEngine::audioSampleTimer - timeLastAnalogClockInputRisingEdge) > (kSampleRate >> 1)) {
 		endPlayback();
 	}
+
+	// D4 finish tail (DESIGN-dj-mode.md 3.4): forced legacy teardown once the
+	// 2 s tail window has elapsed. Runs on every audio render, independent of
+	// the playback clock, so the teardown also fires when nothing plays.
+	crossloadFinishRoutine();
 }
 
 void PlaybackHandler::slowRoutine() {

@@ -34,6 +34,7 @@
 #include "model/note/note_row.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
+#include "model/song/crossload_finish.h"
 #include "model/song/crossload_graft.h"
 #include "model/song/crossload_lock_policy.h"
 #include "model/song/crossload_runtime.h"
@@ -827,6 +828,12 @@ void Session::cancelAllLaunchScheduling() {
 	launchEventAtSwungTickCount = 0;
 	loopSongWrapArmed = false;
 	loopSongSelfWrapArmed = false;
+
+	// D4 finish (Step-1 review, P2): a cancelled boundary can never fire the
+	// armed finish - disarm instead of stranding the flag (re-arm = a fresh
+	// long-press). Harmless when no finish is armed, and harmless when called
+	// from within the finish sequence itself (flag already consumed).
+	crossloadRuntime.finishArmed = false;
 }
 
 void Session::launchSchedulingMightNeedCancelling() {
@@ -2477,6 +2484,13 @@ traverseClips:
 			// Or if switching to arrangement...
 			else if (switchToArrangementAtLaunchEvent) {
 				playbackHandler.switchToArrangement();
+				return swappedSong;
+			}
+
+			// Or the armed transition finish (DESIGN-dj-mode.md 3.4): runs at
+			// the boundary before any clip launch could.
+			else if (crossloadRuntime.finishArmed) {
+				runCrossloadFinish(currentSong);
 				return swappedSong;
 			}
 
