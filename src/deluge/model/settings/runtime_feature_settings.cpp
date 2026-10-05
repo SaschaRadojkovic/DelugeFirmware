@@ -225,6 +225,12 @@ void RuntimeFeatureSettings::init() {
 	    {l10n::getView(STRING_FOR_SHORTCUT_OVERLAY_MENU_AND_CLIP),
 	     static_cast<uint32_t>(RuntimeFeatureStateShortcutOverlay::MenuAndClip)},
 	};
+
+	// Transition Load Mode (DJ-mode, DESIGN-dj-mode.md 7.1): opt-in, off by
+	// default.
+	SetupOnOffSetting(settings[RuntimeFeatureSettingType::TransitionLoadMode],
+	                  STRING_FOR_COMMUNITY_FEATURE_TRANSITION_LOAD_MODE, "transitionLoadMode",
+	                  RuntimeFeatureStateToggle::Off);
 }
 
 void RuntimeFeatureSettings::factoryReset(bool showPopup) {

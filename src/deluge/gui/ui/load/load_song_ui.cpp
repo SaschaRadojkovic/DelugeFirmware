@@ -35,6 +35,7 @@
 #include "model/action/action_logger.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/crossload_preflight.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/arrangement.h"
@@ -506,6 +507,42 @@ gotErrorAfterCreatingSong:
 	Song* toDelete = currentSong;
 
 	if (playbackHandler.isEitherClockActive()) {
+
+		// Transition Load Mode (DESIGN-dj-mode.md 7.1, 7.3): preflight with a
+		// concrete reason on fallback. The graft branch itself lands with the
+		// graft step; until then the existing hard swap runs either way.
+		if (crossloadTransitionModeEnabled()) {
+			CrossloadPlan plan =
+			    runCrossloadPreflight(currentSong, preLoadedSong, currentPlaybackMode == &session,
+			                          playbackHandler.playbackState && currentPlaybackMode == &arrangement);
+			if (!plan.accepted) {
+				deluge::l10n::String reason;
+				switch (plan.rejectReason) {
+				case CrossloadRejectReason::NOT_SESSION_MODE:
+					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_NOT_SESSION_MODE;
+					break;
+				case CrossloadRejectReason::ARRANGEMENT_PLAYBACK_ACTIVE:
+					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_ARRANGEMENT;
+					break;
+				case CrossloadRejectReason::RECORDING_OR_OVERDUB_ACTIVE:
+					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_RECORDING;
+					break;
+				case CrossloadRejectReason::TICK_MAGNITUDE_MISMATCH:
+					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_TICK_MISMATCH;
+					break;
+				case CrossloadRejectReason::SESSION_LAYOUT_MISMATCH:
+					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_LAYOUT_MISMATCH;
+					break;
+				case CrossloadRejectReason::SECTION_SPACE_EXHAUSTED:
+					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_SECTIONS;
+					break;
+				case CrossloadRejectReason::INSUFFICIENT_RAM:
+					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_RAM;
+					break;
+				}
+				display->displayPopup(deluge::l10n::get(reason));
+			}
+		}
 
 		// If load button was already released while that loading was happening, arm for song-swap now
 		if (!Buttons::isButtonPressed(deluge::hid::button::LOAD)) {
