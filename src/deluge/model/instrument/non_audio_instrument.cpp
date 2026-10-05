@@ -36,7 +36,8 @@ void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSa
 	// non-audio (arp/tick MIDI); the single policy function decides. Held arp
 	// notes of a legacy track are cleaned up by the finish sequence (DESIGN
 	// 3.4: "Legacy-MIDI/Gate sauber stoppen").
-	if (!evaluateCrossloadTrack(crossloadRuntime.machine.state(), crossloadRuntime.lockTable.lookup(this))
+	if (!evaluateCrossloadTrack(crossloadRuntime.machine.state(),
+	                            crossloadRuntime.lockTable.lookup(static_cast<Output*>(this)))
 	         .nonAudioOutAllowed) {
 		return;
 	}
@@ -93,7 +94,8 @@ void NonAudioInstrument::sendNote(ModelStackWithThreeMainThings* modelStack, boo
 	// disallows non-audio output; note-offs always pass so nothing hangs
 	// (controlled cleanup is the finish sequence's job, DESIGN 3.4).
 	if (isOn
-	    && !evaluateCrossloadTrack(crossloadRuntime.machine.state(), crossloadRuntime.lockTable.lookup(this))
+	    && !evaluateCrossloadTrack(crossloadRuntime.machine.state(),
+	                               crossloadRuntime.lockTable.lookup(static_cast<Output*>(this)))
 	             .nonAudioOutAllowed) {
 		return;
 	}
