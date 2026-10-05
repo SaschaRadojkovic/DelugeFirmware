@@ -1676,6 +1676,33 @@ bool Session::armForSongSwap() {
 	return true;
 }
 
+// D4 finish (DESIGN-dj-mode.md 3.4): the explicit transition finish is armed
+// here (long-press SAVE during OVERLAP) and executes at the next 1-bar
+// quantization boundary in considerLaunchEvent(). Returns whether the finish
+// is armed; false means playback is inactive, so no boundary would ever
+// arrive and the caller keeps its normal (non-finish) behavior.
+bool Session::armCrossloadFinish() {
+	if (crossloadRuntime.finishArmed) {
+		return true; // Already armed - idempotent.
+	}
+	if (!playbackHandler.isEitherClockActive()) {
+		return false;
+	}
+
+	// The finish preempts any pending launch scheduling: at the boundary the
+	// finish branch runs before the doLaunch branch (DESIGN 3.4), so a
+	// still-armed clip launch would be dropped there anyway.
+	cancelAllLaunchScheduling();
+
+	uint32_t quantization = currentSong->getBarLength();
+	int64_t swungTickNow = playbackHandler.getActualSwungTickCount();
+	int32_t ticksTilFinish = quantization - (swungTickNow % quantization);
+	scheduleLaunchTiming(swungTickNow + ticksTilFinish, 1, quantization);
+
+	crossloadRuntime.finishArmed = true;
+	return true;
+}
+
 // Returns whether we are now armed. If not, it means it's just done the swap already in this function
 bool Session::armForSwitchToArrangement() {
 
