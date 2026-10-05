@@ -11,6 +11,8 @@
 #include "model/song/song.h"
 #include "util/container/array/resizeable_pointer_array.h"
 
+#include <new>
+
 namespace {
 
 /// Phase A product: everything Phase C needs, reserved and validated
@@ -186,10 +188,12 @@ void commitCrossloadGraft(Song* current, Song* source, const CrossloadPlan& plan
 	// Stage 6: backed-up param managers (seam stage 6, DESIGN 4.5). The
 	// payload move is the real `stealParamCollectionsFrom` — the transfer
 	// the seam modelled as a pointer move. Entries on the source song's
-	// global effectable belong to its governing global state (DESIGN 3.1)
-	// and stay with the source until D4. Iterating backwards while deleting
-	// from the source keeps the indices stable; the raw-memory delete
-	// matches the existing stealInto path (song.cpp:3845-3851).
+	// global effectable — if any ever exist (none today: song-global params
+	// run through Song::paramManager) — belong to its governing global state
+	// (DESIGN 3.1) and stay with the source until D4; the guard is defensive.
+	// Iterating backwards while deleting from the source keeps the indices
+	// stable; the raw-memory delete matches the existing stealInto path
+	// (song.cpp:3845-3851).
 	for (int32_t i = source->backedUpParamManagers.getNumElements() - 1; i >= 0; i--) {
 		BackedUpParamManager* sourceEntry =
 		    (BackedUpParamManager*)source->backedUpParamManagers.getElementAddress(i);
@@ -204,8 +208,11 @@ void commitCrossloadGraft(Song* current, Song* source, const CrossloadPlan& plan
 		int32_t existing = current->backedUpParamManagers.searchMultiWordExact(keyWords, &indexToInsertAt);
 		if (existing == -1) {
 			// Reserved in Phase A; the Error is unreachable in this no-fail
-			// commit.
+			// commit. insertAtIndex only shifts raw memory — construct the
+			// fresh slot before stealing into it (mirrors backUpParamManager,
+			// song.cpp:3903).
 			current->backedUpParamManagers.insertAtIndex(indexToInsertAt);
+			new (current->backedUpParamManagers.getElementAddress(indexToInsertAt)) BackedUpParamManager();
 		}
 		BackedUpParamManager* targetEntry = (BackedUpParamManager*)current->backedUpParamManagers.getElementAddress(
 		    existing != -1 ? existing : indexToInsertAt);

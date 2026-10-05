@@ -21,8 +21,8 @@ class Song;
 /// state), the hibernation list, the hibernating MIDI instrument slot and
 /// the backed-up param managers (payload move via
 /// `stealParamCollectionsFrom`; entries on the source song's global
-/// effectable stay with the source — they belong to its governing global
-/// state, DESIGN 3.1).
+/// effectable — if any ever exist, none today — stay with the source,
+/// DESIGN 3.1).
 
 /// Attempt the full graft at a quantization boundary (Phases A-C).
 ///
