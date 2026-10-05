@@ -567,15 +567,19 @@ swapDone:
 	// samples wanting some data loaded. So do that immediately
 	audioFileManager.loadAnyEnqueuedClusters(99999);
 
-	// Delete the old song
+	// Delete the old song — and only after a real old-song deletion, also
+	// clean up temp-recorded samples: after a crossload graft the current
+	// song object IS the loaded song (merged in place, nothing deleted), and
+	// its still-playing legacy AudioClips may own un-saved temp-recorded
+	// samples (deleteAnyTempRecordedSamplesFromMemory frees them without a
+	// reference check).
 	AudioEngine::logAction("deleting old song");
-	if (toDelete) {
+	if (toDelete && toDelete != currentSong) {
 		void* toDealloc = dynamic_cast<void*>(toDelete);
 		toDelete->~Song();
 		delugeDealloc(toDealloc);
+		audioFileManager.deleteAnyTempRecordedSamplesFromMemory();
 	}
-
-	audioFileManager.deleteAnyTempRecordedSamplesFromMemory();
 
 	// Try one more time to load all AudioFiles - there might be more RAM free now
 	currentSong->loadAllSamples();
