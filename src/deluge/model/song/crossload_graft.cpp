@@ -1,0 +1,217 @@
+#include "model/song/crossload_graft.h"
+
+#include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
+#include "hid/display/display.h"
+#include "model/clip/clip.h"
+#include "model/instrument/instrument.h"
+#include "model/song/crossload_lock_policy.h"
+#include "model/song/crossload_preflight.h"
+#include "model/song/crossload_runtime.h"
+#include "model/song/song.h"
+#include "util/container/array/resizeable_pointer_array.h"
+
+namespace {
+
+/// Phase A product: everything Phase C needs, reserved and validated
+/// (DESIGN-dj-mode.md 4.3). No mutation has happened when `ok` is false.
+struct CrossloadGraftPreparation {
+	bool ok = false;
+	Output* currentOutputTail = nullptr;
+	int32_t numSourceSessionClips = 0;
+	int32_t numSourceArrangementClips = 0;
+};
+
+int32_t countOutputChain(Output* output) {
+	int32_t count = 0;
+	for (; output; output = output->next) {
+		count++;
+	}
+	return count;
+}
+
+Output* tailOfOutputChain(Output* output) {
+	if (!output) {
+		return nullptr;
+	}
+	while (output->next) {
+		output = output->next;
+	}
+	return output;
+}
+
+/// Populate the lock table for the merged song (DESIGN 3.3): every preserved
+/// legacy output unlocked and marked, every transferred new output fully
+/// locked. Keys are `Output*` subobject addresses (see CrossloadTrackKey).
+/// May allocate (vector growth) — Phase A only.
+bool populateLockTable(Song* current, Song* source) {
+	crossloadRuntime.lockTable.clear();
+	crossloadRuntime.lockTable.reserve(countOutputChain(current->firstOutput) + countOutputChain(source->firstOutput));
+	for (Output* output = current->firstOutput; output; output = output->next) {
+		if (!crossloadRuntime.lockTable.registerTrack(output, CrossloadTrackLocks::legacyTrack())) {
+			return false;
+		}
+	}
+	for (Output* output = source->firstOutput; output; output = output->next) {
+		if (!crossloadRuntime.lockTable.registerTrack(output, CrossloadTrackLocks::lockedNewTrack())) {
+			return false;
+		}
+	}
+	return true;
+}
+
+CrossloadGraftPreparation prepareCrossloadGraft(Song* current, Song* source, const CrossloadPlan& plan) {
+	(void)plan;
+	CrossloadGraftPreparation prep;
+
+	// The single hibernating MIDI instrument slot cannot hold both songs
+	// (seam reject TARGET_MIDI_SLOT_OCCUPIED, DESIGN 4.5).
+	if (source->hibernatingMIDIInstrument && current->hibernatingMIDIInstrument) {
+		return prep;
+	}
+
+	int32_t numSourceSessionClips = source->sessionClips.getNumElements();
+	int32_t numSourceArrangementClips = source->arrangementOnlyClips.getNumElements();
+
+	// Reserve every target capacity here so the commit cannot allocate
+	// (DESIGN 4.3 Phase A / Phase C no-fail).
+	if (!current->sessionClips.ensureEnoughSpaceAllocated(numSourceSessionClips)) {
+		return prep;
+	}
+	if (!current->arrangementOnlyClips.ensureEnoughSpaceAllocated(numSourceArrangementClips)) {
+		return prep;
+	}
+	if (!populateLockTable(current, source)) {
+		return prep;
+	}
+
+	prep.currentOutputTail = tailOfOutputChain(current->firstOutput);
+	prep.numSourceSessionClips = numSourceSessionClips;
+	prep.numSourceArrangementClips = numSourceArrangementClips;
+	prep.ok = true;
+	return prep;
+}
+
+int32_t mappedSection(const CrossloadPlan& plan, int32_t sourceSection) {
+	for (const CrossloadSectionMapping& mapping : plan.sectionMapping) {
+		if (mapping.sourceId == sourceSection) {
+			return mapping.targetId;
+		}
+	}
+	return sourceSection; // every occupied source section is mapped; keep as-is otherwise
+}
+
+/// Phase C (DESIGN 4.3): straight-line, allocation-free — every target
+/// capacity was reserved in prepare. Stages follow the seam's proven order.
+void commitCrossloadGraft(Song* current, Song* source, const CrossloadPlan& plan,
+                          const CrossloadGraftPreparation& prep) {
+
+	// Stage 1: session clips, with the plan's section remap (DESIGN 4.3
+	// Phase A). Objects move intact, so clip->output pointers stay valid.
+	for (int32_t i = 0; i < source->sessionClips.getNumElements();) {
+		Clip* clip = source->sessionClips.getClipAtIndex(i);
+		clip->section = mappedSection(plan, clip->section);
+		source->sessionClips.deleteAtIndex(i, 1, false);
+		current->sessionClips.insertPointerAtIndex(clip, current->sessionClips.getNumElements());
+	}
+
+	// Stage 2: arrangement-only clips. They never launch in a V1 session
+	// transition, so no section remap.
+	for (int32_t i = 0; i < source->arrangementOnlyClips.getNumElements();) {
+		Clip* clip = source->arrangementOnlyClips.getClipAtIndex(i);
+		source->arrangementOnlyClips.deleteAtIndex(i, 1, false);
+		current->arrangementOnlyClips.insertPointerAtIndex(clip, current->arrangementOnlyClips.getNumElements());
+	}
+
+	// Stage 3: outputs, adopted into the defined inactive state (DESIGN
+	// 4.2): silent, no active clip — mirroring production
+	// Output::detachActiveClip. Appended after the existing target outputs
+	// (deterministic order, seam Stage 3).
+	Output* tail = prep.currentOutputTail;
+	while (source->firstOutput) {
+		Output* output = source->firstOutput;
+		source->firstOutput = output->next;
+		output->next = nullptr;
+		output->setActiveClip(nullptr, PgmChangeSend::NEVER);
+		if (tail) {
+			tail->next = output;
+		}
+		else {
+			current->firstOutput = output;
+		}
+		tail = output;
+	}
+
+	// Stage 4: hibernation list. Hibernating instruments are silent by
+	// definition (DESIGN 4.5: inValidState false on this list).
+	Output* hibernationTail = tailOfOutputChain(current->firstHibernatingInstrument);
+	while (source->firstHibernatingInstrument) {
+		Instrument* instrument = source->firstHibernatingInstrument;
+		// The hibernation list holds only Instruments, so the inherited
+		// Output::next pointer is safe to downcast here.
+		source->firstHibernatingInstrument = static_cast<Instrument*>(instrument->next);
+		instrument->next = nullptr;
+		if (hibernationTail) {
+			hibernationTail->next = instrument;
+		}
+		else {
+			current->firstHibernatingInstrument = instrument;
+		}
+		hibernationTail = instrument;
+	}
+
+	// Stage 5: hibernating MIDI instrument slot. The target slot is empty
+	// (validated in prepare); move the slot directly — the source keeps
+	// nothing.
+	if (source->hibernatingMIDIInstrument) {
+		current->hibernatingMIDIInstrument = source->hibernatingMIDIInstrument;
+		source->hibernatingMIDIInstrument = nullptr;
+	}
+
+	// Song-internal references of the merged song (DESIGN 4.5 open points):
+	// the invalidation flag is stale after the transfer.
+	current->outputClipInstanceListIsCurrentlyInvalid = false;
+
+	// Deliberately NOT done here (DESIGN 3.1: the legacy song's global state
+	// governs during OVERLAP; adoption is the finish step, D4):
+	//  - no killAllVoices / stopAllMIDIAndGateNotesPlaying (legacy keeps
+	//    playing — that is the point of the transition),
+	//  - no sendAllMIDIPGMs / reverb param update (new tracks are locked;
+	//    PGMs go out at finish),
+	//  - no ActionLogger reset (the current song's history stays valid).
+}
+
+} // namespace
+
+bool attemptCrossloadGraft(Song* currentSong, Song* preLoadedSong) {
+	if (!crossloadTransitionModeEnabled()) {
+		return false;
+	}
+
+	// Re-preflight at the boundary: conditions may have changed since LOAD
+	// (e. g. a recording was armed). On rejection the caller falls back to
+	// the hard swap (DESIGN 4.4).
+	CrossloadPlan plan = runCrossloadPreflight(currentSong, preLoadedSong, true, false);
+	if (!plan.accepted) {
+		return false;
+	}
+
+	CrossloadGraftPreparation prep = prepareCrossloadGraft(currentSong, preLoadedSong, plan);
+	if (!prep.ok) {
+		return false;
+	}
+
+	// From here on the graft is committed no-fail; PREPARING marks the
+	// quiesce point (DESIGN 4.3 Phase B). A machine not in NONE means a
+	// crossload is already running or was abandoned: hard-swap fallback.
+	if (!crossloadRuntime.machine.transition(CrossloadState::PREPARING)) {
+		return false;
+	}
+
+	commitCrossloadGraft(currentSong, preLoadedSong, plan, prep);
+	crossloadRuntime.machine.transition(CrossloadState::OVERLAP);
+	crossloadRuntime.sourceSong = preLoadedSong;
+
+	display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_TRANSITION_READY));
+	return true;
+}

@@ -3,6 +3,8 @@
 #include "model/song/crossload_lock_policy.h"
 #include "model/song/crossload_state.h"
 
+class Song;
+
 /// Global runtime holder for the one active Transition Load Mode (DJ-mode)
 /// crossload (DESIGN-dj-mode.md 3.3). There is exactly one crossload at a
 /// time (V1 rule: one currentSong), and it spans currentSong and
@@ -17,6 +19,10 @@ struct CrossloadRuntime {
 	CrossloadStateMachine machine;
 	/// Central lock table for transferred and legacy tracks (DESIGN 3.3).
 	CrossloadLockTable lockTable;
+	/// The grafted source song, kept alive during OVERLAP because its global
+	/// state still governs (DESIGN 3.1); adopted by the finish step (D4)
+	/// and destroyed afterwards. Null outside a graft.
+	Song* sourceSong = nullptr;
 };
 
 /// The one global crossload runtime instance.

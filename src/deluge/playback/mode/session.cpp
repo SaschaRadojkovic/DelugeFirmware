@@ -33,6 +33,7 @@
 #include "model/drum/drum.h"
 #include "model/note/note_row.h"
 #include "model/song/clip_iterators.h"
+#include "model/song/crossload_graft.h"
 #include "model/song/crossload_lock_policy.h"
 #include "model/song/crossload_runtime.h"
 #include "model/song/song.h"
@@ -2422,6 +2423,17 @@ traverseClips:
 			if (preLoadedSong) {
 				cancelAllLaunchScheduling();
 				lastSectionArmed = REALLY_OUT_OF_RANGE;
+
+				// Crossload (DESIGN-dj-mode.md 7.5): graft instead of hard swap.
+				// Legacy playback continues untouched — no resetPlayPos, no
+				// re-arming. On rejection the hard swap below runs (DESIGN 4.4).
+				if (attemptCrossloadGraft(currentSong, preLoadedSong)) {
+					preLoadedSong = nullptr;
+					loadSongUI.deletedPartsOfOldSong = false;
+					swappedSong = true;
+					return swappedSong;
+				}
+
 				playbackHandler.doSongSwap();
 				swappedSong = true;
 
