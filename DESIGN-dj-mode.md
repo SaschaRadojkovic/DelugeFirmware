@@ -280,6 +280,136 @@ Nach Beginn von Phase C darf kein Fehler durch fehlenden Speicher auftreten.
   mit diagnostischer Invariante; Release nutzt nur zuvor vollständig geprüfte
   Operationen.
 
+### 4.5 Ownership-/Referenzinventar (D2)
+
+Dieses Inventar ist die Grundlage für die detach/adopt-Operationen (4.2) und
+die schmale Transfernaht `src/deluge/model/song/crossload_transfer.{h,cpp}`
+(8/D2). Alle Einträge sind verifizierte Fakten der 1.3.0-Beta-Basis (Commit
+`685b4fb`); offene Punkte sind ausdrücklich markiert.
+
+#### Besitzende Song-Strukturen
+
+| Struktur | Typ | Ort | Besitz/Folge |
+|---|---|---|---|
+| `sessionClips` | `ClipArray` (ResizeablePointerArray) | `song.h:190`, `clip_array.h:24-30` | geordnete `Clip*`; `Song::~Song` löscht jeden Clip (`song.cpp:208-215`) |
+| `arrangementOnlyClips` | `ClipArray` | `song.h:191` | dito (`song.cpp:217-223`) |
+| `firstOutput` | `Output*`, einfach verkettet über `Output::next` | `song.h:193`, `output.h:94` | Output-Liste; `Song::deleteAllOutputs` (`song.cpp:289-304`) |
+| `firstHibernatingInstrument` | `Instrument*`, einfach verkettet | `song.h:194-195` | hibernierte Instrumente, alle mit `inValidState == false` (`song.h:195`, `song.cpp:3594-3600`); Destruktion über `deleteAllOutputs` (`song.cpp:234`) |
+| `backedUpParamManagers` | `OrderedResizeableArrayWithMultiWordKey`, Schlüssel = `(modControllable, clip)` | `song.h:197`, `song.cpp:3856-3861` | `BackedUpParamManager`-Werte (`song.h:80-84`) mit eigenem `ParamManager`-Payload; `deleteAllBackedUpParamManagers` (`song.cpp:306-316`, `song.cpp:231`) |
+| `hibernatingMIDIInstrument` | `MIDIInstrument*` | `song.h:246` | separater Slot für hiberniertes MIDI-Instrument, **mutuell exklusiv** zur Hibernation-Liste (siehe offene Punkte); `deleteHibernatingMIDIInstrument` (`song.cpp:236`) |
+| `globalEffectable` | `GlobalEffectableForSong` (ist `ModControllableAudio`) | `song.h:188`, `global_effectable.h:27` | **offen:** wird von keiner verifizierten `backUpParamManager`-Call-Site übergeben (siehe Backup-ParamManager-Call-Sites); ob Backup-Einträge darauf verweisen können, ist nicht belegt |
+
+#### Clip-Referenzen
+
+- `Clip::output` — jeder Clip zeigt auf seinen Output (`clip.h:163`, `claimOutput` `clip.h:106`).
+- `Output::activeClip` — protected (`output.h:235`); gesetzt/entkoppelt über `setActiveClip`/`detachActiveClip` (`output.cpp:70-89`); `renderAudio` rendert nur Outputs mit `inValidState` (`song.cpp:2492`).
+- `Output::clipInstances` — `ClipInstanceVector` (`output.h:88`); `ClipInstance::clip` (`clip_instance.h:36`); `Song::outputClipInstanceListIsCurrentlyInvalid` markiert die Listen während `replaceInstrument` als ungültig (`song.h:248`).
+- `Song::syncScalingClip` (`song.h:283`), `Song::currentClip`/`previousClip` (`song.h:470-471`), `Song::sessionMacros[8]` mit `SessionMacro {kind, clip, output, section}` (`song.h:96-103`, `song.h:259`) — Song-interne Clip-/Output-Referenzen.
+
+#### Output-Referenzen
+
+- `Output::recorder` (`SampleRecorder*`, `output.h:236`) und `Output::outputRecordingThisOutput` (`output.h:234`); `Song::clearRecordingFromReferencesTo` (`song.cpp:3556-3562`); `deleteAllOutputs` räumt Recording-Referenzen vor jeder Freigabe (`song.cpp:298`); `Song::deleteOutput` räumt zusätzlich `sessionMacros` und die Backup-Einträge des Outputs (`song.cpp:3564-3577`).
+- `SampleRecorder::removeFromOutput()` (`sample_recorder.h:66-74`).
+
+#### Externe Referenzen (außerhalb von Song)
+
+| Referenz | Ort | Verhalten beim heutigen Swap |
+|---|---|---|
+| MIDI-Follow: `clipForLastNoteReceived[128]` | `midi_follow.cpp:712` | `MidiFollow::clearStoredClips()` (`midi_follow.cpp:716-720`) wird in `doSongSwap` aufgerufen (`playback_handler.cpp:1497`); `MidiFollow::removeClip()` (`midi_follow.cpp:725-729`) bei Clip-Löschung |
+| ActionLogger: `Action* firstAction[2]`, Actions halten Clip-/Output-Folgen | `action_logger.h:60` | heutiger Swap verwirft die Historie (Abschnitt 6) |
+| Playback-Scheduler: `Session::launchEventAtSwungTickCount`, `numRepeatsTilLaunch`, `currentArmedLaunchLengthForOneRepeat` | `session.h:102-104` | `scheduleLaunchTiming` (`session.h:43`, `session.cpp:759`), `scheduleFillEvent(Clip*, ...)` (`session.h:45`); der Swap wird quantisiert über `Session::armForSongSwap` vorbereitet (`session.cpp:1564-1590`) und über `endPlayback`/`setupPlayback` neu initialisiert |
+| UI: `LoadSongUI::deletedPartsOfOldSong` | `load_song_ui.h:39` | wird in `doSongSwap` gesetzt (`playback_handler.cpp:1501`) |
+| UI-Views halten `Clip*`/`Output*` | `arranger_view.h:90,101`, `view.h:114` (`instrumentPressedForMIDILearn`), `context_menu/clip_settings/clip_settings.h:35`, `ui/rename/rename_clip_ui.h:27`, `ui/rename/rename_output_ui.h:29`, `ui/load/load_instrument_preset_ui.h:96-97`, `ui/browser/slot_browser.h:46` | UI wird nach dem Swap abgerissen/neu aufgebaut (D3-Quiesce) |
+| Globals `currentSong`/`preLoadedSong` | `song.h:484-485` | Swap bei `playback_handler.cpp:1498-1500` |
+
+#### Backup-ParamManager-Call-Sites (verifiziert)
+
+Alle aktiven Produktions-Call-Sites von `Song::backUpParamManager`
+(Definition `song.cpp:3848`, Deklaration `song.h:302`), inventarisiert über
+die vollständige Suche in `src/deluge`:
+
+| Kategorie (vererbt `ModControllableAudio`) | Call-Sites (Pfad:Zeile) |
+|---|---|
+| `Sound` (`sound.h:71`) | `sound.cpp:3252` (`this`) |
+| `SoundDrum` (`sound_drum.h:28`, `final : Sound, Drum`) | `instrument_clip_view.cpp:5513`, `slicer.cpp:708`, `sample_browser.cpp:1986`, `instrument_clip.cpp:2126`, `note_row.cpp:3727` |
+| `Kit` (`kit.h:34`, `final : Instrument, GlobalEffectableForClip`) | `kit.cpp:337` (`this`), `storage_manager.cpp:385` (Cast) |
+| `AudioOutput` (`audio_output.h:37`, `final : Output, GlobalEffectableForClip`) | `audio_output.cpp:370` (`this`) |
+| `Output` über `toModControllable()` (`output.h:130` liefert standardmäßig `nullptr`, `audio_output.h:59` liefert `this`) | `instrument_clip.cpp:2229`, `audio_clip.cpp:935`, `audio_clip.cpp:951`, `song.cpp:2196`, `song.cpp:5167`, `instrument_clip_minder.cpp:235` |
+
+Anmerkung: `note_row.cpp:3709` liegt in einem auskommentierten Block
+(`setDrumToNull`) und ist keine aktive Call-Site.
+
+**Offen:** Der `globalEffectable` des Songs (`song.h:188`) wird von keiner
+verifizierten Call-Site an `backUpParamManager` übergeben; die frühere
+Annahme, Backup-Einträge könnten darauf verweisen, ist damit nicht belegt.
+Die D3-Verdrahtung muss die `modControllable`-Referenzen der überführten
+Einträge unabhängig davon neu validieren.
+
+#### Cross-Referenzen (wer zeigt auf wen)
+
+- Song → Clip: Clip-Arrays (`song.h:190-191`), `syncScalingClip`/`currentClip`/`previousClip` (`song.h:283,470-471`), `sessionMacros` (`song.h:259`).
+- Song → Output: `firstOutput` (`song.h:193`), `firstHibernatingInstrument` (`song.h:194-195`), `hibernatingMIDIInstrument` (`song.h:246`), `sessionMacros` (`song.h:259`).
+- Clip → Output: `clip.h:163`.
+- Output → Clip: `activeClip` (`output.h:235`), `clipInstances` (`output.h:88` → `clip_instance.h:36`).
+- BackedUpParamManager → ModControllableAudio + Clip: `song.h:80-84`; verifizierte Kategorien der `modControllable`-Referenz (siehe Backup-ParamManager-Call-Sites): `Sound`, `SoundDrum`, `Kit`, `AudioOutput` und `Output` über `toModControllable()` — nicht zwingend ein Output. Ein Verweis auf das `globalEffectable` des Songs ist von keiner Call-Site belegt (offen).
+- Instrument (Output) → Hibernation-Liste: `next` + `inValidState == false` (`song.cpp:3594-3600`).
+- AudioOutput → Recorder: `output.h:236`, `output.h:234`.
+- Extern → Clip/Output: MIDI-Follow (`midi_follow.cpp:712`), ActionLogger (`action_logger.h:60`), Session-Scheduler (`session.h:102-104`), UI-Views (siehe oben).
+
+#### Transfernaht (8/D2)
+
+Da der produktive `Song` vom Host-Testbaum nicht gebaut wird (Abschnitt 9),
+liegen die detach/adopt-Operationen in einer schmalen Naht
+`src/deluge/model/song/crossload_transfer.{h,cpp}` mit minimalen Node-Typen,
+die den Ownership-Shape der Produktionsstrukturen exakt spiegeln (jeder Typ
+dokumentiert den gespiegelten Produktionstyp). Der Prepare-Schritt (Phase A)
+reserviert alle Snapshots und Ziel-/Rollback-Kapazitäten und lehnt einen
+bereits belegten Ziel-MIDI-Slot ab (`TARGET_MIDI_SLOT_OCCUPIED`), bevor
+etwas reserviert oder mutiert wird (4.4). Der Commit (Phase C) ist
+allokationsfrei: er schreibt nur in die vorbereiteten Puffer und die
+vorreservierten Kapazitäten, hängt Output-Listen über vorreservierte
+Tail-Zeiger an und rollt bei Abbruch jede bereits angewendete Stufe
+zurück, sodass beide Songs exakt im Ausgangszustand bleiben. Die Naht
+leert die Source-Seite und nimmt Outputs in den definierten inaktiven
+Zustand auf (`activeClip == nullptr`, `inValidState == false`). Die
+Produktionsverdrahtung, die die echten Song-Strukturen durch die Naht
+treibt, ist D3.
+
+#### Offene Punkte
+
+- `Output::recorder`: nicht in der Naht modelliert. Der Preflight lehnt
+  aktive Recordings bereits ab (`crossload_plan.h`); D3 muss Recording vor dem
+  Transfer trotzdem quiescen (Phase B).
+- `Song::syncScalingClip`/`currentClip`/`previousClip`/`sessionMacros` und
+  `outputClipInstanceListIsCurrentlyInvalid`: Song-interne Referenzen; D3 muss
+  sie beim Commit zurücksetzen/leeren (nicht in der Naht modelliert).
+- `hibernatingMIDIInstrument` (`song.h:246`): separater Slot für ein
+  hiberniertes MIDI-Instrument, **mutuell exklusiv** zur Hibernation-Liste:
+  `Song::moveInstrumentToHibernationList` (`song.cpp:3579-3592`) zweigt bei
+  `OutputType::MIDI_OUT` auf `setHibernatingMIDIInstrument`
+  (`song.cpp:3587`) ab, sonst auf `addInstrumentToHibernationList`
+  (`song.cpp:3590`). Das Objekt steht also NICHT zusätzlich in der
+  Hibernation-Liste. Die Naht überträgt den Slot als eigene Commit-Stufe
+  mit eigener Zählung, Invarianten-Prüfung und Destruktion; ist der
+  Ziel-Slot bereits belegt, lehnt Prepare ab
+  (`TARGET_MIDI_SLOT_OCCUPIED`). Die D3-Verdrahtung muss den Slot beim
+  Commit leeren oder neu zeigen lassen.
+- `BackedUpParamManager::modControllable`: in der Naht opak
+  (`ModControllableAudio*` ist ein `Sound`, `SoundDrum`, `Kit`, `AudioOutput`
+  oder `Output` über `toModControllable()` — siehe
+  Backup-ParamManager-Call-Sites; kein Song-Listen-Objekt). Ob Einträge auf
+  das `globalEffectable` des Quell-Songs zeigen können, ist nicht belegt
+  (offen); D3 muss die `modControllable`-Referenzen der überführten Einträge
+  neu validieren. Die Naht prüft nur den `clip`-Zeiger des Eintrags.
+- `ParamManager`-Payload-Transfer: die Naht modelliert das Payload als Zeiger;
+der echte Move (`stealParamCollectionsFrom`, `param_manager.h`) ist
+  D3-Verdrahtung.
+- `Song::paramManager` (TimelineCounter-Basis, `timeline_counter.h:51`):
+  Teil des Transfers nicht — während `OVERLAP` bleibt der globale Zustand des
+  alten Songs gültig (3.1).
+- AudioEngine-Voices sind keine Song-Struktur; der heutige Swap tötet sie
+  (`playback_handler.cpp:1496`) — D3.
+
 ---
 
 ## 5. Speicherstrategie
