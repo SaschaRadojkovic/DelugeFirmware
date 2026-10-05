@@ -1,0 +1,23 @@
+#pragma once
+
+#include "model/song/crossload_lock_policy.h"
+#include "model/song/crossload_state.h"
+
+/// Global runtime holder for the one active Transition Load Mode (DJ-mode)
+/// crossload (DESIGN-dj-mode.md 3.3). There is exactly one crossload at a
+/// time (V1 rule: one currentSong), and it spans currentSong and
+/// preLoadedSong, so its state lives outside both songs — mirroring the
+/// currentSong/preLoadedSong globals (song.h).
+///
+/// The production wiring (D3b) populates lockTable before the no-fail
+/// transfer commit and calls clear() when the crossload fully ends —
+/// including after a PREPARING->FAILED failure, before the hard swap runs.
+struct CrossloadRuntime {
+	/// The crossload phase state machine (the single source for the phase).
+	CrossloadStateMachine machine;
+	/// Central lock table for transferred and legacy tracks (DESIGN 3.3).
+	CrossloadLockTable lockTable;
+};
+
+/// The one global crossload runtime instance.
+extern CrossloadRuntime crossloadRuntime;
