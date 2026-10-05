@@ -55,6 +55,8 @@
 #include "model/scale/utils.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
+#include "model/song/crossload_lock_policy.h"
+#include "model/song/crossload_runtime.h"
 #include "model/voice/voice_sample.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/arrangement.h"
@@ -2628,6 +2630,16 @@ void Song::renderAudio(std::span<StereoSample> outputBuffer, int32_t* reverbBuff
 		// Read alongside inValidState (same cache line): rendering this Output often evicts it
 		next = output->next;
 		if (!output->inValidState) {
+			continue;
+		}
+
+		// Crossload (DESIGN-dj-mode.md 3.3): the single policy function
+		// decides whether this output renders into the mix (audio outputs)
+		// or may emit its arp/tick MIDI (non-audio outputs).
+		CrossloadLockDecision decision =
+		    evaluateCrossloadTrack(crossloadRuntime.machine.state(), crossloadRuntime.lockTable.lookup(output));
+		bool isNonAudioOutput = (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV);
+		if (isNonAudioOutput ? !decision.nonAudioOutAllowed : !decision.renderToMix) {
 			continue;
 		}
 
