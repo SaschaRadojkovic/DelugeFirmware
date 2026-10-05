@@ -2864,7 +2864,7 @@ storePendingNoteOn:
 				}
 			}
 			else if (!evaluateCrossloadTrack(crossloadRuntime.machine.state(),
-			                                 crossloadRuntime.lockTable.lookup(drum->kit))
+			                                 crossloadRuntime.lockTable.lookup(static_cast<Output*>(drum->kit)))
 			                     .nonAudioOutAllowed) {
 				// Crossload (DESIGN-dj-mode.md 3.3): no new drum hits on a track
 				// the policy disallows non-audio output for (this also keeps the

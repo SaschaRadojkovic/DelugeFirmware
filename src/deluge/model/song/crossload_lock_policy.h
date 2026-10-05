@@ -26,7 +26,11 @@
 /// allocation); the caller then schedules the clip over the existing session
 /// quantization path. Launch scheduling itself is production wiring (D3b).
 
-/// Opaque track identity for the lock table. Never dereferenced; production
+/// Opaque track identity for the lock table. ALWAYS the `Output*` of the
+/// track — never a most-derived pointer: with multiple inheritance (e. g.
+/// `SoundInstrument : public Sound, public MelodicInstrument`) the derived
+/// address differs from the `Output` subobject address, so a raw `this`
+/// would never match the registered key. Never dereferenced; production
 /// wiring passes `Output*`, host tests pass `CrossloadOutput*`.
 using CrossloadTrackKey = const void*;
 

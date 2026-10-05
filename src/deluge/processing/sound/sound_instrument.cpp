@@ -412,8 +412,11 @@ void SoundInstrument::sendNote(ModelStackWithThreeMainThings* modelStack, bool i
 	// Crossload (DESIGN-dj-mode.md 3.3): a fully locked new track must not
 	// even start voices (they would be silent but would advance envelopes);
 	// in COMPLETING legacy tracks get no new events. Note-offs always pass.
+	// Key identity: the Output* subobject, NOT this (SoundInstrument has a
+	// second base, so its most-derived address differs from the Output*).
 	if (isOn
-	    && !evaluateCrossloadTrack(crossloadRuntime.machine.state(), crossloadRuntime.lockTable.lookup(this))
+	    && !evaluateCrossloadTrack(crossloadRuntime.machine.state(),
+	                               crossloadRuntime.lockTable.lookup(static_cast<Output*>(this)))
 	             .nonAudioOutAllowed) {
 		return;
 	}
