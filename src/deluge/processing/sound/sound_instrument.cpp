@@ -23,6 +23,8 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "model/song/crossload_lock_policy.h"
+#include "model/song/crossload_runtime.h"
 #include "model/voice/voice.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/params/param_manager.h"
@@ -374,6 +376,15 @@ void SoundInstrument::sendNote(ModelStackWithThreeMainThings* modelStack, bool i
                                uint32_t sampleSyncLength, int32_t ticksLate, uint32_t samplesLate) {
 
 	if (!inValidState) {
+		return;
+	}
+
+	// Crossload (DESIGN-dj-mode.md 3.3): a fully locked new track must not
+	// even start voices (they would be silent but would advance envelopes);
+	// in COMPLETING legacy tracks get no new events. Note-offs always pass.
+	if (isOn
+	    && !evaluateCrossloadTrack(crossloadRuntime.machine.state(), crossloadRuntime.lockTable.lookup(this))
+	             .nonAudioOutAllowed) {
 		return;
 	}
 
