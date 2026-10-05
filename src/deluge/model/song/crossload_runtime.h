@@ -23,6 +23,14 @@ struct CrossloadRuntime {
 	/// state still governs (DESIGN 3.1); adopted by the finish step (D4)
 	/// and destroyed afterwards. Null outside a graft.
 	Song* sourceSong = nullptr;
+	/// D4 finish (DESIGN 3.4): set by the long-press-SAVE trigger; the finish
+	/// sequence runs at the next 1-bar quantization boundary
+	/// (Session::considerLaunchEvent) and clears it again.
+	bool finishArmed = false;
+	/// Preserve-tempo decision captured at trigger time (TEMPO_ENC held,
+	/// mirroring songSwapShouldPreserveTempo at load time,
+	/// load_song_ui.cpp); consumed by the global-state adoption (D4).
+	bool finishPreserveTempo = false;
 };
 
 /// The one global crossload runtime instance.

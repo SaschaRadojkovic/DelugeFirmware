@@ -267,6 +267,16 @@ doEndMidiLearnPressSession:
 					}
 					else {
 						indicator_leds::setLedState(IndicatorLED::SAVE, false);
+
+						// Transition finish (DESIGN-dj-mode.md 7.6 / D4):
+						// long-pressing SAVE during OVERLAP arms the quantized
+						// finish; the short-press branch above already explains
+						// that saving itself is blocked during the transition.
+						if (crossloadRuntime.machine.state() == CrossloadState::OVERLAP) {
+							crossloadRuntime.finishPreserveTempo =
+							    Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC);
+							session.armCrossloadFinish();
+						}
 					}
 				}
 				else if (currentUIMode == UI_MODE_NONE) {
