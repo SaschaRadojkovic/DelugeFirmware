@@ -324,13 +324,13 @@ void Session::doLaunch(bool isFillLaunch) {
 
 			Output* output = clip->output;
 
-			// Crossload safety net (DESIGN-dj-mode.md 3.3): a still-locked new
-			// track must not launch. Unreachable normally (arming is gated in
+			// Crossload safety net (DESIGN-dj-mode.md 3.3): the single policy
+			// function decides; a track not allowed to launch is disarmed and
+			// skipped. Unreachable normally (arming is gated in
 			// toggleClipStatus), so this fails closed.
-			CrossloadTrackLocks const* crossloadLocks = crossloadRuntime.lockTable.lookup(output);
-			if (crossloadLocks && !crossloadLocks->isLegacyCrossload
-			    && (crossloadLocks->launchBlocked || crossloadLocks->audioMuted
-			        || crossloadLocks->nonAudioMuted)) {
+			if (!evaluateCrossloadTrack(crossloadRuntime.machine.state(),
+			                            crossloadRuntime.lockTable.lookup(output))
+			         .launchAllowed) {
 				clip->armState = ArmState::OFF;
 				continue;
 			}
@@ -1016,18 +1016,23 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 		return;
 	}
 
-	// Crossload (DESIGN-dj-mode.md 3.3): pressing a locked new track
-	// activates it — the locks are lifted atomically, then the normal launch
-	// path below runs. If activation is not possible (not in OVERLAP), the
-	// launch attempt is refused. Legacy tracks and unlocked tracks fall
-	// straight through. Disarming a playing/armed clip is never blocked.
+	// Crossload (DESIGN-dj-mode.md 3.3): the single policy function decides
+	// whether this press may start the clip. A locked new track in OVERLAP is
+	// activated by this press — the locks are lifted atomically, then the
+	// normal launch path below runs. Otherwise the start attempt is refused
+	// (no popup for legacy tracks: the finish sequence merely launch-blocks
+	// them; silent for unregistered outputs: fail-safe per 4.4). Disarming a
+	// playing/armed clip is never blocked.
 	if (!clip->activeIfNoSolo && clip->armState == ArmState::OFF) {
 		CrossloadTrackLocks* locks = crossloadRuntime.lockTable.lookup(clip->output);
-		if (locks && !locks->isLegacyCrossload && locks->launchBlocked
-		    && !activateCrossloadTrack(crossloadRuntime.machine.state(), *locks)) {
-			display->displayPopup(
-			    deluge::l10n::get(deluge::l10n::String::STRING_FOR_TRACK_LOCKED_DURING_TRANSITION));
-			return;
+		if (!evaluateCrossloadTrack(crossloadRuntime.machine.state(), locks).launchAllowed) {
+			if (!(locks && activateCrossloadTrack(crossloadRuntime.machine.state(), *locks))) {
+				if (locks && !locks->isLegacyCrossload) {
+					display->displayPopup(
+					    deluge::l10n::get(deluge::l10n::String::STRING_FOR_TRACK_LOCKED_DURING_TRANSITION));
+				}
+				return;
+			}
 		}
 	}
 
@@ -1308,6 +1313,15 @@ void Session::armSectionWhenNeitherClockActive(ModelStack* modelStack, int32_t s
 		Clip* clip = modelStack->song->sessionClips.getClipAtIndex(c);
 
 		if (clip->section == section && clip->launchStyle != LaunchStyle::FILL && !clip->activeIfNoSolo) {
+			// Crossload (DESIGN-dj-mode.md 3.3): locked new tracks must not
+			// start here; the single policy function decides (fail-safe for
+			// unregistered outputs). Unlike a clip press this is no activation
+			// path: it just skips.
+			if (!evaluateCrossloadTrack(crossloadRuntime.machine.state(),
+			                            crossloadRuntime.lockTable.lookup(clip->output))
+			         .launchAllowed) {
+				continue;
+			}
 			clip->activeIfNoSolo = true;
 
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounter = modelStack->addTimelineCounter(clip);
@@ -1422,14 +1436,27 @@ void Session::armClipsWithNothingToSyncTo(uint8_t section, Clip* clip) {
 	// Restart playback.
 	// If just one Clip...
 	if (clip) {
-		clip->activeIfNoSolo = true;
-		currentSong->assertActiveness(modelStack->addTimelineCounter(clip));
+		// Crossload (DESIGN-dj-mode.md 3.3): locked new tracks must not start
+		// here; the single policy function decides. No activation path — it
+		// just skips.
+		if (evaluateCrossloadTrack(crossloadRuntime.machine.state(),
+		                           crossloadRuntime.lockTable.lookup(clip->output))
+		        .launchAllowed) {
+			clip->activeIfNoSolo = true;
+			currentSong->assertActiveness(modelStack->addTimelineCounter(clip));
+		}
 	}
 	else // Or, if a whole section...
 	{
 		for (int c = 0; c < currentSong->sessionClips.getNumElements(); c++) {
 			Clip* thisClip = currentSong->sessionClips.getClipAtIndex(c);
 			if (thisClip->section == section && thisClip->launchStyle != LaunchStyle::FILL) {
+				// Crossload (DESIGN-dj-mode.md 3.3): see above.
+				if (!evaluateCrossloadTrack(crossloadRuntime.machine.state(),
+				                            crossloadRuntime.lockTable.lookup(thisClip->output))
+				         .launchAllowed) {
+					continue;
+				}
 				thisClip->activeIfNoSolo = true;
 				currentSong->assertActiveness(modelStack->addTimelineCounter(thisClip)); // Very inefficient
 			}
