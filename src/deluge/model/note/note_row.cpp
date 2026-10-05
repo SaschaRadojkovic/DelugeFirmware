@@ -34,6 +34,8 @@
 #include "model/note/note.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "model/song/crossload_lock_policy.h"
+#include "model/song/crossload_runtime.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
@@ -2600,6 +2602,13 @@ storePendingNoteOn:
 				if (drum->type == DrumType::SOUND) {
 					((SoundDrum*)drum)->resetTimeEnteredState();
 				}
+			}
+			else if (!evaluateCrossloadTrack(crossloadRuntime.machine.state(),
+			                                 crossloadRuntime.lockTable.lookup(drum->kit))
+			                     .nonAudioOutAllowed) {
+				// Crossload (DESIGN-dj-mode.md 3.3): no new drum hits on a track
+				// the policy disallows non-audio output for (this also keeps the
+				// hit out of the pending-note-on buffer); note-offs pass.
 			}
 			else {
 

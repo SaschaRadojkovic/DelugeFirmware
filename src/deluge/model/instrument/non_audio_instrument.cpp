@@ -20,6 +20,8 @@
 #include "dsp/stereo_sample.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
+#include "model/song/crossload_lock_policy.h"
+#include "model/song/crossload_runtime.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/params/param.h"
 #include "processing/engines/cv_engine.h"
@@ -30,6 +32,15 @@
 void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, int32_t* reverbBuffer,
                                       int32_t reverbAmountAdjust, int32_t sideChainHitPending,
                                       bool shouldLimitDelayFeedback, bool isClipActive) {
+	// Crossload (DESIGN-dj-mode.md 3.3): everything this function emits is
+	// non-audio (arp/tick MIDI); the single policy function decides. Held arp
+	// notes of a legacy track are cleaned up by the finish sequence (DESIGN
+	// 3.4: "Legacy-MIDI/Gate sauber stoppen").
+	if (!evaluateCrossloadTrack(crossloadRuntime.machine.state(), crossloadRuntime.lockTable.lookup(this))
+	         .nonAudioOutAllowed) {
+		return;
+	}
+
 	// MIDI / CV arpeggiator
 	if (activeClip) {
 		InstrumentClip* activeInstrumentClip = (InstrumentClip*)activeClip;
@@ -77,6 +88,15 @@ void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSa
 void NonAudioInstrument::sendNote(ModelStackWithThreeMainThings* modelStack, bool isOn, int32_t noteCodePreArp,
                                   int16_t const* mpeValues, int32_t fromMIDIChannel, uint8_t velocity,
                                   uint32_t sampleSyncLength, int32_t ticksLate, uint32_t samplesLate) {
+
+	// Crossload (DESIGN-dj-mode.md 3.3): block new notes when the policy
+	// disallows non-audio output; note-offs always pass so nothing hangs
+	// (controlled cleanup is the finish sequence's job, DESIGN 3.4).
+	if (isOn
+	    && !evaluateCrossloadTrack(crossloadRuntime.machine.state(), crossloadRuntime.lockTable.lookup(this))
+	             .nonAudioOutAllowed) {
+		return;
+	}
 
 	ArpeggiatorSettings* arpSettings = nullptr;
 	if (activeClip) {
