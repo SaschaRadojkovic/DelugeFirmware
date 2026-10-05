@@ -20,6 +20,7 @@ struct CrossloadGraftPreparation {
 	Output* currentOutputTail = nullptr;
 	int32_t numSourceSessionClips = 0;
 	int32_t numSourceArrangementClips = 0;
+	int32_t numSourceBackups = 0;
 };
 
 int32_t countOutputChain(Output* output) {
@@ -81,6 +82,12 @@ CrossloadGraftPreparation prepareCrossloadGraft(Song* current, Song* source, con
 	if (!current->arrangementOnlyClips.ensureEnoughSpaceAllocated(numSourceArrangementClips)) {
 		return prep;
 	}
+	// Backup entries can only shrink (global-effectable entries stay with the
+	// source), so reserving all of them is conservative.
+	int32_t numSourceBackups = source->backedUpParamManagers.getNumElements();
+	if (!current->backedUpParamManagers.ensureEnoughSpaceAllocated(numSourceBackups)) {
+		return prep;
+	}
 	if (!populateLockTable(current, source)) {
 		return prep;
 	}
@@ -88,6 +95,7 @@ CrossloadGraftPreparation prepareCrossloadGraft(Song* current, Song* source, con
 	prep.currentOutputTail = tailOfOutputChain(current->firstOutput);
 	prep.numSourceSessionClips = numSourceSessionClips;
 	prep.numSourceArrangementClips = numSourceArrangementClips;
+	prep.numSourceBackups = numSourceBackups;
 	prep.ok = true;
 	return prep;
 }
@@ -174,6 +182,43 @@ void commitCrossloadGraft(Song* current, Song* source, const CrossloadPlan& plan
 	// Song-internal references of the merged song (DESIGN 4.5 open points):
 	// the invalidation flag is stale after the transfer.
 	current->outputClipInstanceListIsCurrentlyInvalid = false;
+
+	// Stage 6: backed-up param managers (seam stage 6, DESIGN 4.5). The
+	// payload move is the real `stealParamCollectionsFrom` — the transfer
+	// the seam modelled as a pointer move. Entries on the source song's
+	// global effectable belong to its governing global state (DESIGN 3.1)
+	// and stay with the source until D4. Iterating backwards while deleting
+	// from the source keeps the indices stable; the raw-memory delete
+	// matches the existing stealInto path (song.cpp:3845-3851).
+	for (int32_t i = source->backedUpParamManagers.getNumElements() - 1; i >= 0; i--) {
+		BackedUpParamManager* sourceEntry =
+		    (BackedUpParamManager*)source->backedUpParamManagers.getElementAddress(i);
+		if (sourceEntry->modControllable == &source->globalEffectable) {
+			continue;
+		}
+
+		uint32_t keyWords[2];
+		keyWords[0] = (uint32_t)sourceEntry->modControllable;
+		keyWords[1] = (uint32_t)sourceEntry->clip;
+		int32_t indexToInsertAt;
+		int32_t existing = current->backedUpParamManagers.searchMultiWordExact(keyWords, &indexToInsertAt);
+		if (existing == -1) {
+			// Reserved in Phase A; the Error is unreachable in this no-fail
+			// commit.
+			current->backedUpParamManagers.insertAtIndex(indexToInsertAt);
+		}
+		BackedUpParamManager* targetEntry = (BackedUpParamManager*)current->backedUpParamManagers.getElementAddress(
+		    existing != -1 ? existing : indexToInsertAt);
+		if (existing != -1) {
+			// Cannot happen today (the source's modControllables/clips are new
+			// to the target), but mirror backUpParamManager's replace path.
+			targetEntry->paramManager.destructAndForgetParamCollections();
+		}
+		targetEntry->modControllable = sourceEntry->modControllable;
+		targetEntry->clip = sourceEntry->clip;
+		targetEntry->paramManager.stealParamCollectionsFrom(&sourceEntry->paramManager, true);
+		source->backedUpParamManagers.deleteAtIndex(i, 1, false);
+	}
 
 	// Deliberately NOT done here (DESIGN 3.1: the legacy song's global state
 	// governs during OVERLAP; adoption is the finish step, D4):

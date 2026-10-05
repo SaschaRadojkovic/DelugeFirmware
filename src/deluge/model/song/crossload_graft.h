@@ -18,11 +18,11 @@ class Song;
 ///
 /// V1 graft coverage: session clips (with section remap from the plan),
 /// arrangement-only clips, outputs (adopted into the defined inactive
-/// state), the hibernation list and the hibernating MIDI instrument slot.
-/// Backed-up param managers are a follow-up step (iii-b-2): during OVERLAP
-/// the transferred tracks are inactive, so their backed-up params are not
-/// needed until activation; the entries stay valid in the source song until
-/// D4.
+/// state), the hibernation list, the hibernating MIDI instrument slot and
+/// the backed-up param managers (payload move via
+/// `stealParamCollectionsFrom`; entries on the source song's global
+/// effectable stay with the source — they belong to its governing global
+/// state, DESIGN 3.1).
 
 /// Attempt the full graft at a quantization boundary (Phases A-C).
 ///
