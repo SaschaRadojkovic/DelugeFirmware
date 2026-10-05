@@ -69,6 +69,8 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/crossload_lock_policy.h"
+#include "model/song/crossload_runtime.h"
 #include "model/song/song.h"
 #include "model/timeline_counter.h"
 #include "modulation/arpeggiator_rhythms.h"
@@ -263,7 +265,11 @@ doEndMidiLearnPressSession:
 					currentUIMode = UI_MODE_NONE;
 
 					if ((int32_t)(AudioEngine::audioSampleTimer - timeSaveButtonPressed) < kShortPressTime) {
-						if (currentSong->hasAnyPendingNextOverdubs()) {
+						if (crossloadSaveBlocked(crossloadRuntime.machine.state())) {
+							display->displayPopup(
+							    deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_SAVE_DURING_TRANSITION));
+						}
+						else if (currentSong->hasAnyPendingNextOverdubs()) {
 							display->displayPopup(
 							    deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_SAVE_WHILE_OVERDUBS_PENDING));
 						}
