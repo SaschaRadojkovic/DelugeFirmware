@@ -13,8 +13,7 @@
 static constexpr uint32_t kCrossloadMinReserveBytes = 262144;
 
 bool crossloadTransitionModeEnabled() {
-	return runtimeFeatureSettings.get(RuntimeFeatureSettingType::TransitionLoadMode)
-	    == static_cast<uint32_t>(RuntimeFeatureStateToggle::On);
+	return runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::TransitionLoadMode);
 }
 
 static void fillCommonDescriptorFields(Song* song, CrossloadSongDescriptor& descriptor) {
