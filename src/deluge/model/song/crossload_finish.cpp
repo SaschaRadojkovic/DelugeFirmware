@@ -69,6 +69,13 @@ void deleteLegacyClipsFromArray(ClipArray* clips, Song* song) {
 void teardownLegacyTracks(Song* song) {
 
 	// 1. Per-type voice kill (D4-TASK 4). V1 guarantees no infinite FX tails.
+	// Kill runs BEFORE detaching: AudioOutput::cutAllSound is guarded by
+	// activeClip (unassignVoiceSample/abortRecording would never run on a
+	// detached output and the VoiceSample would never return to the pool),
+	// while the SYNTH/KIT/MIDI kills are activeClip-independent. The detach
+	// then clears inValidState so the render path stops visiting these
+	// outputs, and prevents a dangling activeClip across the clip deletions
+	// below (prepareForHibernationOrDeletion does NOT detach).
 	for (Output* output = song->firstOutput; output; output = output->next) {
 		if (!isLegacyOutput(output)) {
 			continue;
@@ -93,6 +100,7 @@ void teardownLegacyTracks(Song* song) {
 		case OutputType::NONE:
 			break;
 		}
+		output->detachActiveClip(song);
 	}
 
 	// 2. Delete legacy clips from BOTH arrays (see deleteLegacyClipsFromArray),
@@ -230,10 +238,15 @@ void runCrossloadFinish(Song* song) {
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, song);
 
 	// 1. Stop legacy events (DESIGN 3.4 step 1). Controlled MIDI/Gate
-	// note-offs first (the D3b-ii-b deferral: post-arp notes strand otherwise),
-	// then detach the active clip so no further legacy clip events fire.
-	// Policy COMPLETING blocks launches and non-audio output for legacy
-	// tracks already; activated new tracks keep playing (D0 decision 1).
+	// note-offs first (the D3b-ii-b deferral: post-arp notes strand otherwise).
+	// The active clips are deliberately KEPT attached: detaching would clear
+	// inValidState and Song::renderAudio would skip the outputs entirely,
+	// killing the audible tails instantly (defeating DESIGN 3.4's "max 2 s
+	// ring-out"). With the clips still attached, the COMPLETING policy blocks
+	// every legacy note-on (evaluateCrossloadTrack) while note-offs still get
+	// through, and the render path keeps mixing the tails until the forced
+	// stop at the deadline. Looping AudioClips ring on until then - still
+	// within the 2 s bound. Activated new tracks keep playing (D0 decision 1).
 	for (Output* output = song->firstOutput; output; output = output->next) {
 		if (!isLegacyOutput(output)) {
 			continue;
@@ -248,8 +261,6 @@ void runCrossloadFinish(Song* song) {
 		else if (activeClip) {
 			static_cast<InstrumentClip*>(activeClip)->stopAllNotesPlaying(modelStack->addTimelineCounter(activeClip));
 		}
-
-		output->detachActiveClip(song);
 	}
 
 	// 2. Drop stale arming: a clip armed between the finish trigger and this
