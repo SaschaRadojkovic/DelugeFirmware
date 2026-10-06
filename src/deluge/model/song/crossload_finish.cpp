@@ -1,6 +1,7 @@
 #include "model/song/crossload_finish.h"
 
 #include "definitions_cxx.hpp"
+#include "dsp/timestretch/time_stretcher.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "io/midi/midi_follow.h"
@@ -14,6 +15,7 @@
 #include "model/song/crossload_lock_policy.h"
 #include "model/song/crossload_runtime.h"
 #include "model/song/song.h"
+#include "model/voice/voice_sample.h"
 #include "playback/mode/session.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
@@ -107,6 +109,11 @@ void teardownLegacyTracks(Song* song) {
 	// then the legacy outputs themselves.
 	deleteLegacyClipsFromArray(&song->sessionClips, song);
 	deleteLegacyClipsFromArray(&song->arrangementOnlyClips, song);
+
+	// HW-1 telemetry (temporary): pool drain over repeated transitions.
+	D_PRINTLN("xla-teardown: VoiceSamplePool %d/%d, TimeStretcherPool %d/%d",
+	          (int)AudioEngine::VoiceSamplePool::get().size(), (int)AudioEngine::VoiceSamplePool::get().capacity(),
+	          (int)AudioEngine::TimeStretcherPool::get().size(), (int)AudioEngine::TimeStretcherPool::get().capacity());
 
 	Output* next = nullptr;
 	for (Output* output = song->firstOutput; output; output = next) {

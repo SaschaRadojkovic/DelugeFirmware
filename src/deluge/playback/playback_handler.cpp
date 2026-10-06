@@ -58,6 +58,8 @@
 #include "model/sample/sample_holder.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/crossload_finish.h"
+#include "dsp/timestretch/time_stretcher.h"
+#include "model/voice/voice_sample.h"
 #include "model/song/crossload_runtime.h"
 #include "model/song/song.h"
 #include "model/sync.h"
@@ -1510,6 +1512,10 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	crossloadRuntime.sourceSong = nullptr;
 	crossloadRuntime.finishArmed = false;
 	crossloadRuntime.finishPreserveTempo = false;
+	// HW-1 telemetry (temporary): pool drain on the abandon path.
+	D_PRINTLN("xla-abandon: VoiceSamplePool %d/%d, TimeStretcherPool %d/%d",
+	          (int)AudioEngine::VoiceSamplePool::get().size(), (int)AudioEngine::VoiceSamplePool::get().capacity(),
+	          (int)AudioEngine::TimeStretcherPool::get().size(), (int)AudioEngine::TimeStretcherPool::get().capacity());
 	crossloadRuntime.machine = CrossloadStateMachine{};
 
 	currentSong = preLoadedSong;
