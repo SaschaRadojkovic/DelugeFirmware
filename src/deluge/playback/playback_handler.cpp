@@ -1525,8 +1525,14 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	// A hard swap abandons any crossload state wholesale: the new song object
 	// knows nothing about it. Fresh machine (new crossload lifecycle), empty
 	// lock table (the old table's keys belonged to the destroyed song).
+	// Phase-D abandon cleanup (D4-a Step 3): during OVERLAP the grafted source
+	// song is kept alive only by crossloadRuntime.sourceSong - delete it here
+	// instead of leaking it (ClearSong / new load while a transition is open).
 	crossloadRuntime.lockTable.clear();
+	delete crossloadRuntime.sourceSong;
 	crossloadRuntime.sourceSong = nullptr;
+	crossloadRuntime.finishArmed = false;
+	crossloadRuntime.finishPreserveTempo = false;
 	crossloadRuntime.machine = CrossloadStateMachine{};
 
 	currentSong = preLoadedSong;
