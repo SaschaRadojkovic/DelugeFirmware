@@ -143,9 +143,7 @@ void adoptGlobalStateAndComplete(Song* song) {
 	// insideWorldTickMagnitude (crossload_plan.cpp), so adopting is a plain
 	// timePerTimerTickBig copy - the same precedent as the hard-swap preserve
 	// path (playback_handler.cpp). Preserving keeps the legacy tempo already
-	// live in the current song. NOTE: global FX/Reverb param collections are
-	// deliberately NOT adopted here (no production precedent for
-	// stealParamCollectionsFrom on Song level; D4-b scope).
+	// live in the current song.
 	if (!crossloadRuntime.finishPreserveTempo) {
 		song->timePerTimerTickBig = source->timePerTimerTickBig;
 	}
@@ -154,6 +152,39 @@ void adoptGlobalStateAndComplete(Song* song) {
 	song->key = source->key;
 	song->name.set(&source->name);
 	song->dirPath.set(&source->dirPath);
+
+	// D4-b: adopt the source song's global FX/Reverb state (DESIGN 3.4 step
+	// 4). It spans THREE stores: the param collections (stolen below via the
+	// production steal mechanism - dispose-before-steal as in NoteRow::
+	// setDrum, stealInto precedent song.cpp:3848), the plain Song fields
+	// (reverb tone/sidechain, read from Song members per render via
+	// getReverbParamsFromSong, audio_engine.cpp:1407-1413) and the master
+	// compressor object (rendered live from currentSong, audio_engine.cpp:
+	// 939; pointer-free DSP value class). Adopting all three mirrors the
+	// complete hard-swap outcome (playback_handler.cpp:1517-1526 drives both
+	// paths too). The steal overwrites the summary pointers without
+	// destructing, so the current (legacy) collections are disposed first.
+	// NOTE on the Phase-D validation above: this adoption deliberately does
+	// NOT touch the backup bookkeeping (globalEffectable backup entries
+	// cannot exist today, so the D4sd freeze remains a valid tripwire, not a
+	// coupled failure).
+	song->paramManager.destructAndForgetParamCollections();
+	song->paramManager.stealParamCollectionsFrom(&source->paramManager, true);
+	song->model = source->model;
+	song->reverbRoomSize = source->reverbRoomSize;
+	song->reverbHPF = source->reverbHPF;
+	song->reverbLPF = source->reverbLPF;
+	song->reverbDamp = source->reverbDamp;
+	song->reverbWidth = source->reverbWidth;
+	song->reverbPan = source->reverbPan;
+	song->reverbSidechainVolume = source->reverbSidechainVolume;
+	song->reverbSidechainShape = source->reverbSidechainShape;
+	song->reverbSidechainAttack = source->reverbSidechainAttack;
+	song->reverbSidechainRelease = source->reverbSidechainRelease;
+	song->reverbSidechainSync = source->reverbSidechainSync;
+	song->globalEffectable.compressor = source->globalEffectable.compressor;
+	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+	AudioEngine::getReverbParamsFromSong(song);
 
 	// Phase D: the source is fully detached and empty - destroy it. ~Song
 	// iterates the (empty) lists only.

@@ -10,9 +10,10 @@ class Song;
 /// routine then adopts the staged global state, destroys the grafted source
 /// song (Phase D) and ends the crossload (COMPLETING -> NONE). Legacy render
 /// objects stay alive until the tail deadline or forced stop - never freed
-/// earlier. Global FX/Reverb param adoption is deliberately out of scope
-/// (D4-b: no production precedent for stealParamCollectionsFrom on Song
-/// level).
+/// earlier. The staged global state (incl. the source song's global
+/// FX/Reverb param collections, adopted via the production steal mechanism)
+/// is taken over and the source song destroyed (Phase D) at the tail
+/// deadline; then the crossload ends (COMPLETING -> NONE).
 
 /// Run the finish sequence at the quantization boundary. Called from
 /// `Session::considerLaunchEvent` (after the preLoadedSong branch, before the
