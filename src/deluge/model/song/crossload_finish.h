@@ -20,9 +20,11 @@ class Song;
 /// clip-launch branch, DESIGN 3.4 ordering). No-op unless
 /// `crossloadRuntime.finishArmed` is set and the machine sits in OVERLAP.
 /// Transitions OVERLAP -> COMPLETING, stops legacy events (controlled
-/// MIDI/Gate note-offs first - the D3b-ii-b deferral about stranded post-arp
-/// notes - then active-clip detach), drops stale clip arming, and schedules
-/// the forced legacy teardown at the 2 s tail deadline. Explicitly activated
+/// MIDI/Gate note-offs, closing the D3b-ii-b deferral about stranded post-arp
+/// notes; the active clips stay ATTACHED so the render path keeps mixing the
+/// audible tails - the COMPLETING policy blocks every legacy note-on), drops
+/// stale clip arming, and schedules the forced legacy teardown at the 2 s
+/// tail deadline. Explicitly activated
 /// new tracks keep playing untouched (D0 decision 1).
 void runCrossloadFinish(Song* currentSong);
 
