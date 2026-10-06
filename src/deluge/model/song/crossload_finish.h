@@ -2,15 +2,17 @@
 
 class Song;
 
-/// D4 finish (DESIGN-dj-mode.md 3.4): boundary sequence and tail teardown of
-/// the explicit transition finish. The trigger arms the finish
+/// D4 finish (DESIGN-dj-mode.md 3.4): boundary sequence, tail teardown and
+/// completion of the explicit transition finish. The trigger arms the finish
 /// (`Session::armCrossloadFinish`); the sequence runs here at the armed
-/// quantization boundary, and the forced teardown of the legacy tracks runs
-/// at the 2 s tail deadline (polled via `crossloadFinishRoutine`). Legacy
-/// render objects (voices, clips, outputs, backed-up param managers) stay
-/// alive until the tail deadline or forced stop - never freed earlier.
-/// Global-state adoption and source-song destruction are the next step (D4-a
-/// Step 3); until then the machine intentionally remains in COMPLETING.
+/// quantization boundary, the forced teardown of the legacy tracks runs at
+/// the 2 s tail deadline (polled via `crossloadFinishRoutine`), and the same
+/// routine then adopts the staged global state, destroys the grafted source
+/// song (Phase D) and ends the crossload (COMPLETING -> NONE). Legacy render
+/// objects stay alive until the tail deadline or forced stop - never freed
+/// earlier. Global FX/Reverb param adoption is deliberately out of scope
+/// (D4-b: no production precedent for stealParamCollectionsFrom on Song
+/// level).
 
 /// Run the finish sequence at the quantization boundary. Called from
 /// `Session::considerLaunchEvent` (after the preLoadedSong branch, before the

@@ -117,6 +117,67 @@ void teardownLegacyTracks(Song* song) {
 	sessionView.requestRendering(getRootUI());
 }
 
+/// DESIGN 3.4 steps 4-7, run after the legacy teardown: validate that the
+/// grafted source song is fully detached (Phase D), adopt its staged global
+/// state, destroy the source, send MIDI PGMs for the now-active tracks and
+/// end the crossload (COMPLETING -> NONE, lock table cleared, save unlocked
+/// via crossloadSaveBlocked).
+void adoptGlobalStateAndComplete(Song* song) {
+	Song* source = crossloadRuntime.sourceSong;
+	if (!source) {
+		FREEZE_WITH_ERROR("D4ns"); // COMPLETING without a grafted source is a wiring bug.
+	}
+
+	// Phase D validation: the graft transferred every owning structure, so
+	// all source lists must be empty. Both clip arrays matter (the graft
+	// transfers arrangementOnlyClips too, and Song::removeSessionClip moves
+	// clips between them at runtime).
+	if (source->sessionClips.getNumElements() != 0 || source->arrangementOnlyClips.getNumElements() != 0
+	    || source->firstOutput != nullptr || source->firstHibernatingInstrument != nullptr
+	    || source->hibernatingMIDIInstrument != nullptr || source->backedUpParamManagers.getNumElements() != 0) {
+		FREEZE_WITH_ERROR("D4sd"); // Ownership violation: source song not fully detached.
+	}
+
+	// DESIGN 3.4 step 4: adopt the staged global state of the new song.
+	// Tempo per the preserve rule: the graft guarantees equal
+	// insideWorldTickMagnitude (crossload_plan.cpp), so adopting is a plain
+	// timePerTimerTickBig copy - the same precedent as the hard-swap preserve
+	// path (playback_handler.cpp). Preserving keeps the legacy tempo already
+	// live in the current song. NOTE: global FX/Reverb param collections are
+	// deliberately NOT adopted here (no production precedent for
+	// stealParamCollectionsFrom on Song level; D4-b scope).
+	if (!crossloadRuntime.finishPreserveTempo) {
+		song->timePerTimerTickBig = source->timePerTimerTickBig;
+	}
+	song->swingAmount = source->swingAmount;
+	song->swingInterval = source->swingInterval;
+	song->key = source->key;
+	song->name.set(&source->name);
+	song->dirPath.set(&source->dirPath);
+
+	// Phase D: the source is fully detached and empty - destroy it. ~Song
+	// iterates the (empty) lists only.
+	crossloadRuntime.sourceSong = nullptr;
+	delete source;
+
+	// DESIGN 3.4 step 5: PGMs for the activated new MIDI tracks (their PGMs
+	// were not sent on activation: MIDIInstrument::setActiveClip only sends
+	// on clip-to-clip changes, and their outputs started with a NULL
+	// activeClip after the graft).
+	song->sendAllMIDIPGMs();
+
+	// DESIGN 3.4 steps 6-7: drop the crossload state; save unlocks
+	// automatically once the machine is back in NONE.
+	crossloadRuntime.lockTable.clear();
+	crossloadRuntime.finishArmed = false;
+	crossloadRuntime.finishPreserveTempo = false;
+	if (!crossloadRuntime.machine.transition(CrossloadState::NONE)) {
+		FREEZE_WITH_ERROR("D4tr"); // COMPLETING -> NONE is legal; failure is a state machine bug.
+	}
+
+	sessionView.requestRendering(getRootUI());
+}
+
 } // namespace
 
 void runCrossloadFinish(Song* song) {
@@ -186,4 +247,8 @@ void crossloadFinishRoutine() {
 	tailDeadlineSample = 0;
 
 	teardownLegacyTracks(currentSong);
+
+	// DESIGN 3.4 steps 4-7: adopt the staged global state, destroy the
+	// source, send PGMs and end the crossload (COMPLETING -> NONE).
+	adoptGlobalStateAndComplete(currentSong);
 }
