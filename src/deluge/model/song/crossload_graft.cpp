@@ -136,16 +136,29 @@ void commitCrossloadGraft(Song* current, Song* source, const CrossloadPlan& plan
 		current->arrangementOnlyClips.insertPointerAtIndex(clip, current->arrangementOnlyClips.getNumElements());
 	}
 
-	// Stage 3: outputs, adopted into the defined inactive state (DESIGN
-	// 4.2): silent, no active clip — mirroring production
-	// Output::detachActiveClip. Appended after the existing target outputs
-	// (deterministic order, seam Stage 3).
+	// Stage 3: outputs, adopted into the state a song load would have
+	// produced (HW-2 fix): every new output with session clips gets an
+	// activeClip - its saved-active clip first (mirroring
+	// Song::sortOutWhichClipsAreActiveWithoutSendingPGMs), else its first
+	// session clip. Outputs without session clips stay detached
+	// (setActiveClip(nullptr)) exactly as before. Rationale: an output with
+	// neither activeClip nor backed-up param manager violates the upstream
+	// Output::getParamManager invariant (E170) the moment anyone touches it
+	// after the crossload - including plain post-finish mute toggles. Silence
+	// of locked tracks is NOT affected: the policy gates (evaluateCrossload
+	// Track) block render and events for locked tracks regardless of
+	// activeClip. PgmChangeSend::NEVER keeps the graft free of MIDI traffic.
+	// Outputs without any session clip (arrangement-clip-only or bare) keep
+	// their transferred backup entry (Stage 6) when the source guaranteed
+	// the save invariant; a residual E170 there is pathological-file
+	// territory and stays documented as HW-2 residual.
+	char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, current);
 	Output* tail = prep.currentOutputTail;
 	while (source->firstOutput) {
 		Output* output = source->firstOutput;
 		source->firstOutput = output->next;
 		output->next = nullptr;
-		output->setActiveClip(nullptr, PgmChangeSend::NEVER);
 		if (tail) {
 			tail->next = output;
 		}
@@ -153,6 +166,44 @@ void commitCrossloadGraft(Song* current, Song* source, const CrossloadPlan& plan
 			current->firstOutput = output;
 		}
 		tail = output;
+
+		// Saved-active clip of this output first (upstream "first dibs"),
+		// then any session clip. Losers are deactivated, mirroring the
+		// upstream normalization.
+		Clip* chosen = nullptr;
+		for (int32_t c = 0; c < current->sessionClips.getNumElements(); c++) {
+			Clip* clip = current->sessionClips.getClipAtIndex(c);
+			if (clip->output == output && current->isClipActive(clip)) {
+				chosen = clip;
+				break;
+			}
+		}
+		if (!chosen) {
+			for (int32_t c = 0; c < current->sessionClips.getNumElements(); c++) {
+				Clip* clip = current->sessionClips.getClipAtIndex(c);
+				if (clip->output == output) {
+					chosen = clip;
+					break;
+				}
+			}
+		}
+		if (chosen) {
+			for (int32_t c = 0; c < current->sessionClips.getNumElements(); c++) {
+				Clip* clip = current->sessionClips.getClipAtIndex(c);
+				if (clip->output == output && clip != chosen) {
+					if (current->getAnyClipsSoloing()) {
+						clip->soloingInSessionMode = false;
+					}
+					else {
+						clip->activeIfNoSolo = false;
+					}
+				}
+			}
+			output->setActiveClip(modelStack->addTimelineCounter(chosen), PgmChangeSend::NEVER);
+		}
+		else {
+			output->setActiveClip(nullptr, PgmChangeSend::NEVER);
+		}
 	}
 
 	// Stage 4: hibernation list. Hibernating instruments are silent by
