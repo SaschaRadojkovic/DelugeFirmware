@@ -457,7 +457,12 @@ Interpretation nötigen Runtime-Flags verloren hat.
 
 1. Setting `Transition Load Mode` ist opt-in.
 2. LOAD während Session-Playback lädt wie bisher in `preLoadedSong`.
-3. Preflight zeigt bei Inkompatibilität/Fallback einen konkreten Grund.
+3. Preflight lehnt bei Inkompatibilität/Fallback ab und zeigt den konkreten
+   Grund (bei Tick-Magnitude-Mismatch mit beiden Werten, z. B. „2 ≠ 3“).
+   Ein Entscheidungsdialog fragt: „Trotzdem laden“ (normaler Hard-Swap,
+   SELECT) oder „Abbrechen“ (BACK; Load wird komplett zurückgerollt, es
+   bleibt im aktuellen Song). Ohne Eingabe wartet der Dialog; Playback läuft
+   weiter. Stop + normaler LOAD bleibt jederzeit der wegfreie Pfad.
 4. Nach Graft:
    - Legacy-Tracks eindeutig markiert
    - neue gesperrte Tracks gedimmt und mit Mute-/Lock-Zustand
