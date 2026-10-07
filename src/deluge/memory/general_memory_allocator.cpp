@@ -246,6 +246,33 @@ int32_t GeneralMemoryAllocator::getRegion(void* address) {
 	return 0;
 }
 
+// HW-1 telemetry (temporary): free bytes and largest contiguous block of a
+// region, computed from the emptySpaces bookkeeping. Read-only, no allocation.
+void GeneralMemoryAllocator::getFreeSpaceInRegion(int32_t regionNumber, uint32_t* freeBytes, uint32_t* largestBlock) {
+	uint32_t total = 0;
+	uint32_t largest = 0;
+	MemoryRegion& region = regions[regionNumber];
+	for (int32_t i = 0; i < region.emptySpaces.getNumElements(); ++i) {
+		EmptySpaceRecord* record = (EmptySpaceRecord*)region.emptySpaces.getElementAddress(i);
+		total += record->length;
+		if (record->length > largest) {
+			largest = record->length;
+		}
+	}
+	*freeBytes = total;
+	*largestBlock = largest;
+}
+
+// HW-1 telemetry (temporary): one-line free-space log (internal + stealable)
+// for the post-finish load hardfault diagnosis (accumulation vs. peak).
+void GeneralMemoryAllocator::logFreeSpaceDebug(char const* context) {
+	uint32_t intFree = 0, intLargest = 0, stealFree = 0, stealLargest = 0;
+	getFreeSpaceInRegion(MEMORY_REGION_INTERNAL, &intFree, &intLargest);
+	getFreeSpaceInRegion(MEMORY_REGION_STEALABLE, &stealFree, &stealLargest);
+	D_PRINTLN("xla-ram: ctx=%s int_free=%u int_largest=%u stealable_free=%u stealable_largest=%u", context, intFree,
+	          intLargest, stealFree, stealLargest);
+}
+
 // Returns new size
 uint32_t GeneralMemoryAllocator::shortenRight(void* address, uint32_t newSize) {
 	return regions[getRegion(address)].shortenRight(address, newSize);
