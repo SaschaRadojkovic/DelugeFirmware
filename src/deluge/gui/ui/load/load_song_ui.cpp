@@ -371,32 +371,22 @@ void LoadSongUI::performLoad() {
 	display->displayLoadingAnimationText("Loading");
 	nullifyUIs();
 
-	// D5-UI (TODO-a7bcb405): in transition mode with playback running we do
-	// NOT tear down or arm anything yet — the crossload dialog below may cancel
-	// the whole load, and before the file is read there is no basis to decide.
-	// deletedPartsOfOldSong stays false so the user can always back out.
-	bool deferOldSongTeardown = false;
-	if (crossloadTransitionModeEnabled() && playbackHandler.isEitherClockActive()) {
-		deferOldSongTeardown = true;
+	deletedPartsOfOldSong = true;
+
+	// If not currently playing, don't load both songs at once (this avoids any RAM overfilling, fragmentation etc.)
+	if (!playbackHandler.isEitherClockActive()) {
+		// Otherwise, a timer might get called and try to access Clips that we may have deleted below (really?)
+		uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
+
+		deleteOldSongBeforeLoadingNew();
 	}
 	else {
-		deletedPartsOfOldSong = true;
-
-		// If not currently playing, don't load both songs at once (this avoids any RAM overfilling, fragmentation etc.)
-		if (!playbackHandler.isEitherClockActive()) {
-			// Otherwise, a timer might get called and try to access Clips that we may have deleted below (really?)
-			uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
-
-			deleteOldSongBeforeLoadingNew();
-		}
-		else {
-			// Note: this is dodgy, but in this case we don't reset view.activeControllableClip here - we let the user keep
-			// fiddling with it. It won't get deleted.
-			AudioEngine::logAction("arming for song swap");
-			AudioEngine::songSwapAboutToHappen();
-			AudioEngine::logAction("song swap armed");
-			playbackHandler.songSwapShouldPreserveTempo = Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC);
-		}
+		// Note: this is dodgy, but in this case we don't reset view.activeControllableClip here - we let the user keep
+		// fiddling with it. It won't get deleted.
+		AudioEngine::logAction("arming for song swap");
+		AudioEngine::songSwapAboutToHappen();
+		AudioEngine::logAction("song swap armed");
+		playbackHandler.songSwapShouldPreserveTempo = Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC);
 	}
 
 	void* songMemory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(Song));
@@ -484,91 +474,6 @@ gotErrorAfterCreatingSong:
 
 	audioFileManager.thingBeginningLoading(ThingType::SONG);
 
-	// D5-UI (TODO-a7bcb405): the crossload decision happens HERE — before any
-	// old-song teardown or arming — so BACK can cancel the load with zero side
-	// effects (deletedPartsOfOldSong stays false, user stays in the song).
-	if (deferOldSongTeardown) {
-		CrossloadPlan plan =
-		    runCrossloadPreflight(currentSong, preLoadedSong, currentPlaybackMode == &session,
-		                          playbackHandler.playbackState && currentPlaybackMode == &arrangement);
-		// HW diagnosis (temporary): which preflight outcome at load time, and
-		// which song pair — the anchor for reproducing hardware rounds.
-		D_PRINTLN("xla-load: clock=1 enabled=1 accepted=%d reason=%d from='%s' to='%s'", (int)plan.accepted,
-		          (int)plan.rejectReason, currentSong->name.get(), enteredText.get());
-		// HW-1 telemetry (temporary): internal RAM at preflight time.
-		GeneralMemoryAllocator::get().logFreeSpaceDebug("load-preflight");
-		if (!plan.accepted) {
-			deluge::l10n::String reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_NOT_SESSION_MODE;
-			switch (plan.rejectReason) {
-			case CrossloadRejectReason::NOT_SESSION_MODE:
-				reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_NOT_SESSION_MODE;
-				break;
-			case CrossloadRejectReason::ARRANGEMENT_PLAYBACK_ACTIVE:
-				reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_ARRANGEMENT;
-				break;
-			case CrossloadRejectReason::RECORDING_OR_OVERDUB_ACTIVE:
-				reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_RECORDING;
-				break;
-			case CrossloadRejectReason::TICK_MAGNITUDE_MISMATCH:
-				reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_TICK_MISMATCH;
-				break;
-			case CrossloadRejectReason::SESSION_LAYOUT_MISMATCH:
-				reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_LAYOUT_MISMATCH;
-				break;
-			case CrossloadRejectReason::SECTION_SPACE_EXHAUSTED:
-				reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_SECTIONS;
-				break;
-			case CrossloadRejectReason::INSUFFICIENT_RAM:
-				reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_RAM;
-				break;
-			}
-			// Tell the user WHY the transition is refused and let them decide —
-			// proceed with a normal (non-transition) load, or cancel the load
-			// entirely and stay in the current song. Blocks until the user picks;
-			// playback keeps running (interrupt driven).
-			char dialogText[192];
-			if (plan.rejectReason == CrossloadRejectReason::TICK_MAGNITUDE_MISMATCH) {
-				snprintf(dialogText, sizeof(dialogText), "%s (%d != %d). SELECT: load normally. BACK: cancel",
-				         deluge::l10n::get(reason), (int)currentSong->insideWorldTickMagnitude,
-				         (int)preLoadedSong->insideWorldTickMagnitude);
-			}
-			else {
-				snprintf(dialogText, sizeof(dialogText), "%s. SELECT: load normally. BACK: cancel",
-				         deluge::l10n::get(reason));
-			}
-			display->popupText(dialogText, PopupType::GENERAL);
-			bool proceed = false;
-			while (true) {
-				routineForSD();
-				audioFileManager.loadAnyEnqueuedClusters();
-				if (Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC)) {
-					proceed = true;
-					break;
-				}
-				if (Buttons::isButtonPressed(deluge::hid::button::BACK)) {
-					break;
-				}
-			}
-			D_PRINTLN("xla-load: reject decision proceed=%d reason=%d from='%s' to='%s'", (int)proceed,
-			          (int)plan.rejectReason, currentSong->name.get(), enteredText.get());
-			if (!proceed) {
-				// Roll the whole load attempt back — nothing was torn down, so this
-				// is clean: destroy preLoadedSong (incl. sample claims) and leave.
-				// thingFinishedLoading clears the alternate load dir so no later
-				// sample lookup points at the cancelled song's folder.
-				audioFileManager.thingFinishedLoading();
-				goto fail;
-			}
-		}
-		// Point of no return (accepted, or user chose load-anyway): now do the
-		// deferred old-song teardown / swap arming.
-		deletedPartsOfOldSong = true;
-		AudioEngine::logAction("arming for song swap");
-		AudioEngine::songSwapAboutToHappen();
-		AudioEngine::logAction("song swap armed");
-		playbackHandler.songSwapShouldPreserveTempo = Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC);
-	}
-
 	// Search existing RAM for all samples, to lay a claim to any which will be needed for this new Song.
 	// Do this before loading any new Samples from file, in case we were in danger of discarding any from RAM that we
 	// might actually want
@@ -607,11 +512,82 @@ gotErrorAfterCreatingSong:
 
 	if (playbackHandler.isEitherClockActive()) {
 
-		// Transition Load Mode (DESIGN-dj-mode.md 7.1, 7.3): the preflight and
-		// the user decision already ran earlier in this function (before any
-		// old-song teardown) — see deferOldSongTeardown above.
+		// Transition Load Mode (DESIGN-dj-mode.md 7.1, 7.3): preflight with a
+		// concrete reason on fallback. The graft branch itself lands with the
+		// graft step; until then the existing hard swap runs either way.
 		if (crossloadTransitionModeEnabled()) {
-			D_PRINTLN("xla-load: clock=1 enabled=1 decision already made earlier this load");
+			CrossloadPlan plan =
+			    runCrossloadPreflight(currentSong, preLoadedSong, currentPlaybackMode == &session,
+			                          playbackHandler.playbackState && currentPlaybackMode == &arrangement);
+			// HW diagnosis (temporary): which preflight outcome at load time, and
+			// which song pair — the anchor for reproducing hardware rounds.
+			D_PRINTLN("xla-load: clock=1 enabled=1 accepted=%d reason=%d from='%s' to='%s'", (int)plan.accepted,
+			          (int)plan.rejectReason, currentSong->name.get(), preLoadedSong->name.get());
+			// HW-1 telemetry (temporary): internal RAM at preflight time.
+			GeneralMemoryAllocator::get().logFreeSpaceDebug("load-preflight");
+			if (!plan.accepted) {
+				deluge::l10n::String reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_NOT_SESSION_MODE;
+				switch (plan.rejectReason) {
+				case CrossloadRejectReason::NOT_SESSION_MODE:
+					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_NOT_SESSION_MODE;
+					break;
+				case CrossloadRejectReason::ARRANGEMENT_PLAYBACK_ACTIVE:
+					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_ARRANGEMENT;
+					break;
+				case CrossloadRejectReason::RECORDING_OR_OVERDUB_ACTIVE:
+					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_RECORDING;
+					break;
+				case CrossloadRejectReason::TICK_MAGNITUDE_MISMATCH:
+					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_TICK_MISMATCH;
+					break;
+				case CrossloadRejectReason::SESSION_LAYOUT_MISMATCH:
+					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_LAYOUT_MISMATCH;
+					break;
+				case CrossloadRejectReason::SECTION_SPACE_EXHAUSTED:
+					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_SECTIONS;
+					break;
+				case CrossloadRejectReason::INSUFFICIENT_RAM:
+					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_RAM;
+					break;
+				}
+				// D5-UI (TODO-a7bcb405): tell the user WHY the transition is refused
+				// and let them decide — proceed with a normal (non-transition) load,
+				// or cancel the load entirely and stay in the current song. Blocks
+				// until the user picks; playback keeps running (interrupt driven).
+				char dialogText[192];
+				if (plan.rejectReason == CrossloadRejectReason::TICK_MAGNITUDE_MISMATCH) {
+					snprintf(dialogText, sizeof(dialogText), "%s (%d != %d). SELECT: load normally. BACK: cancel",
+					         deluge::l10n::get(reason), (int)currentSong->insideWorldTickMagnitude,
+					         (int)preLoadedSong->insideWorldTickMagnitude);
+				}
+				else {
+					snprintf(dialogText, sizeof(dialogText), "%s. SELECT: load normally. BACK: cancel",
+					         deluge::l10n::get(reason));
+				}
+				display->popupText(dialogText, PopupType::GENERAL);
+				bool proceed = false;
+				while (true) {
+					routineForSD();
+					audioFileManager.loadAnyEnqueuedClusters();
+					if (Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC)) {
+						proceed = true;
+						break;
+					}
+					if (Buttons::isButtonPressed(deluge::hid::button::BACK)) {
+						break;
+					}
+				}
+				D_PRINTLN("xla-load: reject decision proceed=%d reason=%d from='%s' to='%s'", (int)proceed,
+				          (int)plan.rejectReason, currentSong->name.get(), preLoadedSong->name.get());
+				if (!proceed) {
+					// Roll the whole load attempt back — same recovery as a failed load
+					// (destroys preLoadedSong incl. its sample claims, restores the UI).
+					// thingFinishedLoading clears the alternate load dir so no later
+					// sample lookup points at the cancelled song's folder.
+					audioFileManager.thingFinishedLoading();
+					goto fail;
+				}
+			}
 		}
 		else {
 			D_PRINTLN("xla-load: clock=1 enabled=0 (feature off)");
