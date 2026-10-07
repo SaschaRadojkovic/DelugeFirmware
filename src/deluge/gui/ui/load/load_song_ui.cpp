@@ -477,8 +477,10 @@ gotErrorAfterCreatingSong:
 			CrossloadPlan plan =
 			    runCrossloadPreflight(currentSong, preLoadedSong, currentPlaybackMode == &session,
 			                          playbackHandler.playbackState && currentPlaybackMode == &arrangement);
-			// HW diagnosis (temporary): which preflight outcome at load time.
-			D_PRINTLN("xla-load: clock=1 enabled=1 accepted=%d reason=%d", (int)plan.accepted, (int)plan.rejectReason);
+			// HW diagnosis (temporary): which preflight outcome at load time, and
+			// which song pair — the anchor for reproducing hardware rounds.
+			D_PRINTLN("xla-load: clock=1 enabled=1 accepted=%d reason=%d from='%s' to='%s'", (int)plan.accepted,
+			          (int)plan.rejectReason, currentSong->name.get(), preLoadedSong->name.get());
 			// HW-1 telemetry (temporary): internal RAM at preflight time.
 			GeneralMemoryAllocator::get().logFreeSpaceDebug("load-preflight");
 			if (!plan.accepted) {
