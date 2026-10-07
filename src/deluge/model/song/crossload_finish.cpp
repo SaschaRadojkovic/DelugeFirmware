@@ -5,6 +5,7 @@
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "io/midi/midi_follow.h"
+#include "memory/general_memory_allocator.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -300,4 +301,8 @@ void crossloadFinishRoutine() {
 	// DESIGN 3.4 steps 4-7: adopt the staged global state, destroy the
 	// source, send PGMs and end the crossload (COMPLETING -> NONE).
 	adoptGlobalStateAndComplete(currentSong);
+
+	// HW-1 telemetry (temporary): internal RAM after the complete finish
+	// teardown — answers accumulation vs. peak across transition cycles.
+	GeneralMemoryAllocator::get().logFreeSpaceDebug("finish-teardown");
 }

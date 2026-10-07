@@ -440,6 +440,9 @@ gotErrorAfterCreatingSong:
 	// Search existing RAM for all samples, to lay a claim to any which will be needed for this new Song.
 	// Do this before loading any new Samples from file, in case we were in danger of discarding any from RAM that we
 	// might actually want
+	// HW-1 telemetry (temporary): internal RAM before the new song claims samples / builds structures (old song
+	// still fully loaded).
+	GeneralMemoryAllocator::get().logFreeSpaceDebug("load-pre-samples");
 	preLoadedSong->loadAllSamples(false);
 
 	// Load samples from files, just for currently playing Sounds (or if not playing, then all Sounds)
@@ -476,6 +479,8 @@ gotErrorAfterCreatingSong:
 			                          playbackHandler.playbackState && currentPlaybackMode == &arrangement);
 			// HW diagnosis (temporary): which preflight outcome at load time.
 			D_PRINTLN("xla-load: clock=1 enabled=1 accepted=%d reason=%d", (int)plan.accepted, (int)plan.rejectReason);
+			// HW-1 telemetry (temporary): internal RAM at preflight time.
+			GeneralMemoryAllocator::get().logFreeSpaceDebug("load-preflight");
 			if (!plan.accepted) {
 				deluge::l10n::String reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_NOT_SESSION_MODE;
 				switch (plan.rejectReason) {

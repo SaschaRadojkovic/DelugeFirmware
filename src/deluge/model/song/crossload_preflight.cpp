@@ -1,6 +1,7 @@
 #include "model/song/crossload_preflight.h"
 
 #include "definitions_cxx.hpp"
+#include "io/debug/print.h"
 #include "memory/general_memory_allocator.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -77,6 +78,11 @@ CrossloadPlan runCrossloadPreflight(Song* currentSong, Song* preLoadedSong, bool
 	// passes only when a block of the reserve size is allocatable now.
 	void* probe = GeneralMemoryAllocator::get().allocMaxSpeed(kCrossloadMinReserveBytes);
 	if (probe) {
+		// HW-1 telemetry (temporary): allocMaxSpeed tries internal first and
+		// silently falls back to external/stealable — record which region
+		// served the probe (0=stealable 1=internal 2=external 3=ext-small
+		// 4=int-small) so a passing check can't hide internal exhaustion.
+		D_PRINTLN("xla-ram: ctx=preflight-probe region=%d", GeneralMemoryAllocator::get().getRegion(probe));
 		GeneralMemoryAllocator::get().dealloc(probe);
 		currentDescriptor.freeLargestBlockBytes = kCrossloadMinReserveBytes;
 	}
