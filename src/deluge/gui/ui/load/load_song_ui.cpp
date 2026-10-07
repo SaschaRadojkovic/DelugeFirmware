@@ -484,67 +484,12 @@ gotErrorAfterCreatingSong:
 			// HW-1 telemetry (temporary): internal RAM at preflight time.
 			GeneralMemoryAllocator::get().logFreeSpaceDebug("load-preflight");
 			if (!plan.accepted) {
-				deluge::l10n::String reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_NOT_SESSION_MODE;
-				switch (plan.rejectReason) {
-				case CrossloadRejectReason::NOT_SESSION_MODE:
-					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_NOT_SESSION_MODE;
-					break;
-				case CrossloadRejectReason::ARRANGEMENT_PLAYBACK_ACTIVE:
-					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_ARRANGEMENT;
-					break;
-				case CrossloadRejectReason::RECORDING_OR_OVERDUB_ACTIVE:
-					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_RECORDING;
-					break;
-				case CrossloadRejectReason::TICK_MAGNITUDE_MISMATCH:
-					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_TICK_MISMATCH;
-					break;
-				case CrossloadRejectReason::SESSION_LAYOUT_MISMATCH:
-					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_LAYOUT_MISMATCH;
-					break;
-				case CrossloadRejectReason::SECTION_SPACE_EXHAUSTED:
-					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_SECTIONS;
-					break;
-				case CrossloadRejectReason::INSUFFICIENT_RAM:
-					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_RAM;
-					break;
-				}
-				// D5-UI (TODO-a7bcb405): tell the user WHY the transition is refused.
-				// Info + confirm only: an abort after this point is architecturally
-				// unsafe (old-song parts are already culled/unloaded; observed live:
-				// cancel walked into a wedged allocator state and froze the device),
-				// so any key continues with a normal (non-transition) load. Blocks
-				// until pressed; playback keeps running (interrupt driven).
-				char dialogText[192];
-				if (plan.rejectReason == CrossloadRejectReason::TICK_MAGNITUDE_MISMATCH) {
-					snprintf(dialogText, sizeof(dialogText), "%s (%d != %d). SELECT: load normally",
-					         deluge::l10n::get(reason), (int)currentSong->insideWorldTickMagnitude,
-					         (int)preLoadedSong->insideWorldTickMagnitude);
-				}
-				else {
-					snprintf(dialogText, sizeof(dialogText), "%s. SELECT: load normally",
-					         deluge::l10n::get(reason));
-				}
-				// Stop the loading animation first, then draw a PERMANENT popup — the
-			// UI-mode loading screen re-renders constantly and would otherwise
-			// overroll a normal popup (live-verified 2026-10-08: dialog text was
-			// only visible intermittently).
-			display->removeWorkingAnimation();
-			if (display->haveOLED()) {
-				deluge::hid::display::OLED::drawPermanentPopupLookingText(dialogText);
-				deluge::hid::display::OLED::markChanged();
-			}
-			else {
-				display->popupText(dialogText, PopupType::GENERAL);
-			}
-				while (!Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC)) {
-					routineForSD();
-					audioFileManager.loadAnyEnqueuedClusters();
-				}
-				if (display->haveOLED()) {
-					// End the permanent popup so normal rendering resumes.
-					deluge::hid::display::OLED::removePopup();
-				}
-				D_PRINTLN("xla-load: reject shown reason=%d from='%s' to='%s'", (int)plan.rejectReason,
+				// D5-UI retraction (2026-10-08): the reject dialog (reason text +
+				// confirm key) was removed by user decision — its text proved
+				// unreliable to display and the KREIS-1/2/3 folder sort avoids the
+				// magnitude mismatch at folder level. Rejected loads fall back to
+				// the silent hard swap (upstream behaviour).
+				D_PRINTLN("xla-load: REJECTED -> silent hard swap, reason=%d from='%s' to='%s'", (int)plan.rejectReason,
 				          currentSong->name.get(), preLoadedSong->name.get());
 			}
 		}
