@@ -2491,15 +2491,18 @@ traverseClips:
 				return swappedSong;
 			}
 
-			// Or the armed transition finish (DESIGN-dj-mode.md 3.4): runs at
-			// the boundary BEFORE the clip launches — and since the D5 fix
-			// (2026-10-08) the finish no longer cancels their scheduling, so a
-			// clip the user armed right before the long-press launches right
-			// here, at the finish boundary, while the legacy tail rings out.
+			// Or the armed transition finish (DESIGN-dj-mode.md 3.4). ORDER MATTERS
+			// (D5 fix, revised per review): launch still-armed clips FIRST — the
+			// state is still OVERLAP (lock policy allows unlocked tracks) and the
+			// arming is intact; runCrossloadFinish afterwards transitions to
+			// COMPLETING, cancels all armings and starts the 2s legacy tail. The
+			// previous order (finish first → doLaunch) dropped the launch entirely:
+			// the finish cancels armings and COMPLETING blocks all launches (live
+			// bug: beat ON → long-SAVE → beat silently killed).
 			else if (crossloadRuntime.finishArmed) {
-				runCrossloadFinish(currentSong);
 				doLaunch(false);
 				armingChanged();
+				runCrossloadFinish(currentSong);
 
 				// If playback was caused to end as part of that whole process, get out
 				if (!playbackHandler.isEitherClockActive()) {
