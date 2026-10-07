@@ -214,6 +214,12 @@ rgb get_colours(cpu_fault_type type) {
 }
 
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
+
+// HW-1 (2026-10-07): a second CPU fault while this handler runs (observed:
+// data abort inside SEGGER_RTT_vprintf while painting "PTR: ...") re-enters
+// handle_cpu_fault and OVERWRITES the first fault's grid evidence. Re-entry
+// now halts without touching the grid, so the original painting survives.
+static volatile uint8_t faultHandlerEntered = 0;
 #define MAX_POINTER_COUNT 4
 
 void wait_for_flush(void) {
@@ -337,6 +343,14 @@ void wait_for_flush(void) {
 }
 
 extern void fault_handler_print_freeze_pointers(uint32_t addrUSRLR, uint32_t addrUSRSP) {
+	// HW-1: re-entry would repaint and destroy the first fault's grid evidence.
+	if (faultHandlerEntered) {
+		__disable_irq();
+		while (1) {
+			__asm__("nop");
+		}
+	}
+	faultHandlerEntered = 1;
 	wait_for_flush();
 	__disable_irq();
 	printPointers(0, SOFT_FAULT, addrUSRLR, addrUSRSP);
@@ -350,8 +364,10 @@ extern void fault_handler_print_freeze_pointers(uint32_t addrUSRLR, uint32_t add
 // code - i.e. the call site that made the faulty branch
 extern void handle_cpu_fault(uint32_t exception_lr, cpu_fault_type exception_type, uint32_t sys_lr, uint32_t sys_sp) {
 	static bool crashed = false;
-	if (!crashed) {
+	// HW-1: faultHandlerEntered additionally covers re-entry from the freeze-pointer path.
+	if (!crashed && !faultHandlerEntered) {
 		crashed = true;
+		faultHandlerEntered = 1;
 		wait_for_flush();
 		__disable_irq();
 		printPointers(exception_lr, exception_type, sys_lr, sys_sp);
