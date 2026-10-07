@@ -566,13 +566,25 @@ gotErrorAfterCreatingSong:
 					snprintf(dialogText, sizeof(dialogText), "%s. SELECT: load normally",
 					         deluge::l10n::get(reason));
 				}
-				// Stop the loading animation first — it repaints the display and would
-			// immediately overroll the dialog text (live-verified 2026-10-08).
+				// Stop the loading animation first, then draw a PERMANENT popup — the
+			// UI-mode loading screen re-renders constantly and would otherwise
+			// overroll a normal popup (live-verified 2026-10-08: dialog text was
+			// only visible intermittently).
 			display->removeWorkingAnimation();
-			display->popupText(dialogText, PopupType::GENERAL);
+			if (display->haveOLED()) {
+				deluge::hid::display::OLED::drawPermanentPopupLookingText(dialogText);
+				deluge::hid::display::OLED::markChanged();
+			}
+			else {
+				display->popupText(dialogText, PopupType::GENERAL);
+			}
 				while (!Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC)) {
 					routineForSD();
 					audioFileManager.loadAnyEnqueuedClusters();
+				}
+				if (display->haveOLED()) {
+					// End the permanent popup so normal rendering resumes.
+					deluge::hid::display::OLED::removePopup();
 				}
 				D_PRINTLN("xla-load: reject shown reason=%d from='%s' to='%s'", (int)plan.rejectReason,
 				          currentSong->name.get(), preLoadedSong->name.get());
