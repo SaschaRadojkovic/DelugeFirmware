@@ -1678,11 +1678,13 @@ bool Session::armCrossloadFinish() {
 		return false;
 	}
 
-	// The finish preempts any pending launch scheduling: at the boundary the
-	// finish branch runs before the doLaunch branch (DESIGN 3.4), so a
-	// still-armed clip launch would be dropped there anyway.
-	cancelAllLaunchScheduling();
-
+	// D5 fix (live bug 2026-10-08): NO cancelAllLaunchScheduling() here — the
+	// previous version killed a clip the user had just armed (e.g. beat ON →
+	// long-SAVE → beat silently dropped). A pending clip launch shares the
+	// boundary slot with the finish; at the boundary the finish runs first and
+	// doLaunch then fires the still-armed clip (see considerLaunchEvent), so
+	// the track comes in exactly at the finish boundary while the legacy tail
+	// rings out.
 	uint32_t quantization = currentSong->getBarLength();
 	int64_t swungTickNow = playbackHandler.getActualSwungTickCount();
 	int32_t ticksTilFinish = quantization - (swungTickNow % quantization);
@@ -2495,10 +2497,19 @@ traverseClips:
 			}
 
 			// Or the armed transition finish (DESIGN-dj-mode.md 3.4): runs at
-			// the boundary before any clip launch could.
+			// the boundary BEFORE the clip launches — and since the D5 fix
+			// (2026-10-08) the finish no longer cancels their scheduling, so a
+			// clip the user armed right before the long-press launches right
+			// here, at the finish boundary, while the legacy tail rings out.
 			else if (crossloadRuntime.finishArmed) {
 				runCrossloadFinish(currentSong);
-				return swappedSong;
+				doLaunch(false);
+				armingChanged();
+
+				// If playback was caused to end as part of that whole process, get out
+				if (!playbackHandler.isEitherClockActive()) {
+					return swappedSong;
+				}
 			}
 
 			// Or if Clips launching...
