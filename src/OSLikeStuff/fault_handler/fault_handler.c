@@ -93,6 +93,47 @@ extern uint32_t __sdram_text_end;
 	}
 }
 
+#if ENABLE_TEXT_OUTPUT
+// HW-1 diagnosis (temporary): emit crash text as Deluge debug sysex on the
+// MIDI DIN UART so the pointer addresses reach the sysex log without an RTT
+// probe attached. IRQs are disabled in both callers, so the DMA flush at the
+// end of printPointers busy-waits (same pattern as the PIC flush). ASCII
+// passes the 7-bit sysex payload mask unchanged; format mirrors
+// Debug::sysexDebugPrint (io/midi/sysex.cpp).
+[[gnu::always_inline]] inline void faultSysexStart(void) {
+	static const uint8_t header[] = {0xF0, 0x00, 0x21, 0x7B, 0x01, 0x03, 0x40, 0x00};
+	for (uint32_t idxByte = 0; idxByte < sizeof(header); ++idxByte) {
+		bufferMIDIUart(header[idxByte]);
+	}
+}
+
+// One debug-print sysex message containing text + '\n'.
+[[gnu::always_inline]] inline void faultSysexLineText(char const* text) {
+	faultSysexStart();
+	while (*text) {
+		bufferMIDIUart(*text & 0x7F);
+		++text;
+	}
+	bufferMIDIUart('\n');
+	bufferMIDIUart(0xF7);
+}
+
+// One debug-print sysex message containing text + 8 hex digits + '\n'.
+[[gnu::always_inline]] inline void faultSysexLineHex(char const* text, uint32_t value) {
+	faultSysexStart();
+	while (*text) {
+		bufferMIDIUart(*text & 0x7F);
+		++text;
+	}
+	for (int32_t idxNibble = 7; idxNibble >= 0; --idxNibble) {
+		uint8_t nibble = (value >> (idxNibble * 4)) & 0xF;
+		bufferMIDIUart((nibble < 10 ? '0' : 'a' - 10) + nibble);
+	}
+	bufferMIDIUart('\n');
+	bufferMIDIUart(0xF7);
+}
+#endif
+
 // Requires 32 pads so two double cloumns
 [[gnu::always_inline]] inline int32_t drawPointer(uint32_t idxColumnPairStart, uint32_t pointerValue, uint8_t r,
                                                   uint8_t g, uint8_t b) {
@@ -110,6 +151,7 @@ extern uint32_t __sdram_text_end;
 
 #if ENABLE_TEXT_OUTPUT
 	SEGGER_RTT_printf(0, "PTR: 0x%8X (%d, %d, %d)\n", pointerValue, r, g, b);
+	faultSysexLineHex("PTR 0x", pointerValue);
 #endif
 
 	return idxColumnPairStart;
@@ -278,9 +320,20 @@ void wait_for_flush(void) {
 
 #if ENABLE_TEXT_OUTPUT
 	SEGGER_RTT_printf(0, "COMMIT: %s\n", kCommitShort);
+	faultSysexLineText(hardFault ? "XFAULT hard" : "XFAULT freeze");
+	faultSysexLineText("XFAULT commit");
+	faultSysexLineText(kCommitShort);
 #endif
 
 	wait_for_flush();
+
+#if ENABLE_TEXT_OUTPUT
+	// Flush the crash sysex bytes to the MIDI DIN UART. If a MIDI transfer was
+	// already in flight when the fault hit, txSending is 1 and these bytes
+	// stay buffered (IRQ needed to continue) — best effort.
+	uartFlushIfNotSending(UART_ITEM_MIDI);
+	while (!(DMACn(MIDI_TX_DMA_CHANNEL).CHSTAT_n & (1 << 6))) {}
+#endif
 }
 
 extern void fault_handler_print_freeze_pointers(uint32_t addrUSRLR, uint32_t addrUSRSP) {

@@ -99,6 +99,10 @@ public:
 	void testShorten(int32_t i);
 	int32_t getRegion(void* address);
 	void testMemoryDeallocated(void* address);
+	// HW-1 telemetry (temporary): free bytes and largest contiguous block of
+	// one region, computed from the emptySpaces bookkeeping (read-only).
+	void getFreeSpaceInRegion(int32_t regionNumber, uint32_t* freeBytes, uint32_t* largestBlock);
+	void logFreeSpaceDebug(char const* context); // HW-1 telemetry (temporary)
 
 	void putStealableInQueue(Stealable* stealable, StealableQueue q);
 	void putStealableInAppropriateQueue(Stealable* stealable);
