@@ -524,7 +524,10 @@ gotErrorAfterCreatingSong:
 					snprintf(dialogText, sizeof(dialogText), "%s. SELECT: load normally",
 					         deluge::l10n::get(reason));
 				}
-				display->popupText(dialogText, PopupType::GENERAL);
+				// Stop the loading animation first — it repaints the display and would
+			// immediately overroll the dialog text (live-verified 2026-10-08).
+			display->removeWorkingAnimation();
+			display->popupText(dialogText, PopupType::GENERAL);
 				while (!Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC)) {
 					routineForSD();
 					audioFileManager.loadAnyEnqueuedClusters();
