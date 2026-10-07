@@ -3,6 +3,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "hid/display/display.h"
+#include "io/debug/print.h"
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
 #include "model/song/crossload_lock_policy.h"
@@ -294,9 +295,11 @@ bool attemptCrossloadGraft(Song* currentSong, Song* preLoadedSong) {
 	// only be touched from a fresh NONE state; any other state falls back to
 	// the hard swap, which resets the runtime wholesale.
 	if (crossloadRuntime.machine.state() != CrossloadState::NONE) {
+		D_PRINTLN("xla-graft: fallback (machine=%d)", (int)crossloadRuntime.machine.state());
 		return false;
 	}
 	if (!crossloadTransitionModeEnabled()) {
+		D_PRINTLN("xla-graft: fallback (feature off)");
 		return false;
 	}
 
@@ -305,11 +308,13 @@ bool attemptCrossloadGraft(Song* currentSong, Song* preLoadedSong) {
 	// the hard swap (DESIGN 4.4).
 	CrossloadPlan plan = runCrossloadPreflight(currentSong, preLoadedSong, true, false);
 	if (!plan.accepted) {
+		D_PRINTLN("xla-graft: fallback (boundary re-preflight reason=%d)", (int)plan.rejectReason);
 		return false;
 	}
 
 	CrossloadGraftPreparation prep = prepareCrossloadGraft(currentSong, preLoadedSong, plan);
 	if (!prep.ok) {
+		D_PRINTLN("xla-graft: fallback (phase A reservation failed)");
 		return false;
 	}
 

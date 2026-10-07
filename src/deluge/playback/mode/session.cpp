@@ -1664,6 +1664,7 @@ bool Session::armForSongSwap() {
 
 	// If nothing to sync to, just do the swap right now
 	if (launchStatus == LaunchStatus::NOTHING_TO_SYNC_TO) {
+		D_PRINTLN("xla-arm: INSTANT swap (nothing to sync - no boundary, no graft attempt)");
 		playbackHandler.doSongSwap();
 		playbackHandler.endPlayback();
 		playbackHandler.setupPlaybackUsingInternalClock(); // No need to send PGMs - they're sent in doSongSwap().
@@ -2460,6 +2461,7 @@ traverseClips:
 					preLoadedSong = nullptr;
 					loadSongUI.deletedPartsOfOldSong = false;
 					swappedSong = true;
+					D_PRINTLN("xla-boundary: graft committed");
 					// Completion signal for LoadSongUI::performLoad's yield —
 					// doSongSwap sets the same mode (playback_handler.cpp).
 					currentUIMode = UI_MODE_LOADING_SONG_NEW_SONG_PLAYING;
