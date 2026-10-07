@@ -550,43 +550,29 @@ gotErrorAfterCreatingSong:
 					reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_RAM;
 					break;
 				}
-				// D5-UI (TODO-a7bcb405): tell the user WHY the transition is refused
-				// and let them decide — proceed with a normal (non-transition) load,
-				// or cancel the load entirely and stay in the current song. Blocks
-				// until the user picks; playback keeps running (interrupt driven).
+				// D5-UI (TODO-a7bcb405): tell the user WHY the transition is refused.
+				// Info + confirm only: an abort after this point is architecturally
+				// unsafe (old-song parts are already culled/unloaded; observed live:
+				// cancel walked into a wedged allocator state and froze the device),
+				// so any key continues with a normal (non-transition) load. Blocks
+				// until pressed; playback keeps running (interrupt driven).
 				char dialogText[192];
 				if (plan.rejectReason == CrossloadRejectReason::TICK_MAGNITUDE_MISMATCH) {
-					snprintf(dialogText, sizeof(dialogText), "%s (%d != %d). SELECT: load normally. BACK: cancel",
+					snprintf(dialogText, sizeof(dialogText), "%s (%d != %d). SELECT: load normally",
 					         deluge::l10n::get(reason), (int)currentSong->insideWorldTickMagnitude,
 					         (int)preLoadedSong->insideWorldTickMagnitude);
 				}
 				else {
-					snprintf(dialogText, sizeof(dialogText), "%s. SELECT: load normally. BACK: cancel",
+					snprintf(dialogText, sizeof(dialogText), "%s. SELECT: load normally",
 					         deluge::l10n::get(reason));
 				}
 				display->popupText(dialogText, PopupType::GENERAL);
-				bool proceed = false;
-				while (true) {
+				while (!Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC)) {
 					routineForSD();
 					audioFileManager.loadAnyEnqueuedClusters();
-					if (Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC)) {
-						proceed = true;
-						break;
-					}
-					if (Buttons::isButtonPressed(deluge::hid::button::BACK)) {
-						break;
-					}
 				}
-				D_PRINTLN("xla-load: reject decision proceed=%d reason=%d from='%s' to='%s'", (int)proceed,
-				          (int)plan.rejectReason, currentSong->name.get(), preLoadedSong->name.get());
-				if (!proceed) {
-					// Roll the whole load attempt back — same recovery as a failed load
-					// (destroys preLoadedSong incl. its sample claims, restores the UI).
-					// thingFinishedLoading clears the alternate load dir so no later
-					// sample lookup points at the cancelled song's folder.
-					audioFileManager.thingFinishedLoading();
-					goto fail;
-				}
+				D_PRINTLN("xla-load: reject shown reason=%d from='%s' to='%s'", (int)plan.rejectReason,
+				          currentSong->name.get(), preLoadedSong->name.get());
 			}
 		}
 		else {
