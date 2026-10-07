@@ -399,10 +399,10 @@ noEmptySpace:
 				strncpy(&msgBuffer[strlen(msgBuffer)], name, msgBufferLen - strlen(name));
 
 				D_PRINTLN(msgBuffer);
-
-#if !defined(NDEBUG)
-				display->displayPopup(msgBuffer);
-#endif
+				// D5-UI: no displayPopup here — under internal-memory pressure this
+				// fires thousands of times per load, overrolling every real dialog
+				// (e.g. the crossload reject dialog) and slowing the load to a crawl.
+				// The D_PRINTLN above keeps the evidence in the sysex log.
 			}
 #endif
 
