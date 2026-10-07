@@ -32,6 +32,7 @@
 #include "hid/led/pad_leds.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
+#include "io/debug/print.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/crossload_preflight.h"
@@ -473,6 +474,8 @@ gotErrorAfterCreatingSong:
 			CrossloadPlan plan =
 			    runCrossloadPreflight(currentSong, preLoadedSong, currentPlaybackMode == &session,
 			                          playbackHandler.playbackState && currentPlaybackMode == &arrangement);
+			// HW diagnosis (temporary): which preflight outcome at load time.
+			D_PRINTLN("xla-load: clock=1 enabled=1 accepted=%d reason=%d", (int)plan.accepted, (int)plan.rejectReason);
 			if (!plan.accepted) {
 				deluge::l10n::String reason = deluge::l10n::String::STRING_FOR_CROSSLOAD_REJECT_NOT_SESSION_MODE;
 				switch (plan.rejectReason) {
@@ -500,6 +503,9 @@ gotErrorAfterCreatingSong:
 				}
 				display->displayPopup(deluge::l10n::get(reason));
 			}
+		}
+		else {
+			D_PRINTLN("xla-load: clock=1 enabled=0 (feature off)");
 		}
 
 		// If load button was already released while that loading was happening, arm for song-swap now
@@ -555,6 +561,7 @@ gotErrorAfterCreatingSong:
 	}
 
 	else {
+		D_PRINTLN("xla-load: clock=0 (playback inactive - direct load, no transition possible)");
 		playbackHandler.doSongSwap();
 	}
 
