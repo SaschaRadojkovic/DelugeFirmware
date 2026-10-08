@@ -16,8 +16,9 @@ class Song;
 /// deadline; then the crossload ends (COMPLETING -> NONE).
 
 /// Run the finish sequence at the quantization boundary. Called from
-/// `Session::considerLaunchEvent` (after the preLoadedSong branch, before the
-/// clip-launch branch, DESIGN 3.4 ordering). No-op unless
+/// `Session::considerLaunchEvent` (after the preLoadedSong branch, AFTER the
+/// clip-launch branch, D5 2026-10-08 ordering: still-armed user clips launch
+/// first in OVERLAP, then the finish runs). No-op unless
 /// `crossloadRuntime.finishArmed` is set and the machine sits in OVERLAP.
 /// Transitions OVERLAP -> COMPLETING, stops legacy events (controlled
 /// MIDI/Gate note-offs, closing the D3b-ii-b deferral about stranded post-arp
