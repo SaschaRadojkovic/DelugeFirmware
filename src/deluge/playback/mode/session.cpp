@@ -1681,8 +1681,8 @@ bool Session::armCrossloadFinish() {
 	// D5 fix (live bug 2026-10-08): NO cancelAllLaunchScheduling() here — the
 	// previous version killed a clip the user had just armed (e.g. beat ON →
 	// long-SAVE → beat silently dropped). A pending clip launch shares the
-	// boundary slot with the finish; at the boundary the finish runs first and
-	// doLaunch then fires the still-armed clip (see considerLaunchEvent), so
+	// boundary slot with the finish; in considerLaunchEvent the still-armed
+	// clip launches FIRST (state still OVERLAP) and the finish runs after, so
 	// the track comes in exactly at the finish boundary while the legacy tail
 	// rings out.
 	uint32_t quantization = currentSong->getBarLength();
