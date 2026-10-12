@@ -138,5 +138,15 @@ def test_missing_root_exits_nonzero(tmp_path):
     assert song_sorter.main([str(tmp_path / "missing")]) == 2
 
 
+def test_format_report_lists_circles_and_summary(tmp_path):
+    make_song(tmp_path / "a.XML", 1)
+    make_song(tmp_path / "b.XML", 3)
+    report = song_sorter.scan(tmp_path)
+    text = song_sorter.format_report(tmp_path, "DRY-RUN", report)
+    assert "KREIS-1: 1" in text
+    assert "KREIS-3: 1" in text
+    assert "Summary: scanned=2 planned=2" in text
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))

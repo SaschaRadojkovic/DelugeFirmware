@@ -101,11 +101,12 @@ def execute(root, report):
         report.moved.append(src_rel)
 
 
-def print_report(root, mode, report):
-    print("Song-Sorter")
-    print("  SONGS root: " + str(root))
-    print("  Mode: " + mode + (" (no files will be moved)" if mode == "DRY-RUN" else ""))
-    print("  XML files scanned: " + str(report.scanned) + "\n")
+def format_report(root, mode, report):
+    lines = []
+    lines.append("Song-Sorter")
+    lines.append("  SONGS root: " + str(root))
+    lines.append("  Mode: " + mode + (" (no files will be moved)" if mode == "DRY-RUN" else ""))
+    lines.append("  XML files scanned: " + str(report.scanned) + "\n")
 
     counts = {circle: 0 for circle in CIRCLE_FOR_MAGNITUDE.values()}
     for _src, _dest, magnitude in report.planned:
@@ -114,40 +115,43 @@ def print_report(root, mode, report):
         counts[circle] += 1
     for _rel, circle, _magnitude in report.mismatches:
         counts[circle] += 1
-    print("Songs per circle (default magnitude 2 when tag is missing):")
+    lines.append("Songs per circle (default magnitude 2 when tag is missing):")
     for circle, count in counts.items():
-        print("  " + circle + ": " + str(count))
-    print("")
+        lines.append("  " + circle + ": " + str(count))
+    lines.append("")
 
-    print("Moves (" + ("dry-run, use --move to apply" if mode == "DRY-RUN" else "planned") + "): " + str(len(report.planned)))
+    lines.append(
+        "Moves (" + ("dry-run, use --move to apply" if mode == "DRY-RUN" else "planned") + "): "
+        + str(len(report.planned))
+    )
     for src_rel, dest_rel, _magnitude in report.planned:
-        print("  " + src_rel + "  ->  " + dest_rel)
-    print("")
+        lines.append("  " + src_rel + "  ->  " + dest_rel)
+    lines.append("")
 
-    print("Already sorted (in KREIS-x, verified OK, not moved): " + str(len(report.already_sorted)))
-    print("")
+    lines.append("Already sorted (in KREIS-x, verified OK, not moved): " + str(len(report.already_sorted)))
+    lines.append("")
 
-    print("MISMATCH (in KREIS-x but magnitude differs, not moved): " + str(len(report.mismatches)))
+    lines.append("MISMATCH (in KREIS-x but magnitude differs, not moved): " + str(len(report.mismatches)))
     for rel, circle, magnitude in report.mismatches:
-        print("  " + rel + "  (magnitude " + str(magnitude) + ", in " + circle + ")")
-    print("")
+        lines.append("  " + rel + "  (magnitude " + str(magnitude) + ", in " + circle + ")")
+    lines.append("")
 
-    print("Exotics (left in place): " + str(len(report.exotics)))
+    lines.append("Exotics (left in place): " + str(len(report.exotics)))
     for rel, magnitude in report.exotics:
-        print("  " + rel + "  (magnitude " + str(magnitude) + ")")
-    print("")
+        lines.append("  " + rel + "  (magnitude " + str(magnitude) + ")")
+    lines.append("")
 
-    print("System files (__-prefix, skipped): " + str(len(report.system_files)))
+    lines.append("System files (__-prefix, skipped): " + str(len(report.system_files)))
     for rel in report.system_files:
-        print("  " + rel)
-    print("")
+        lines.append("  " + rel)
+    lines.append("")
 
-    print("CONFLICT (target exists, not overwritten): " + str(len(report.conflicts)))
+    lines.append("CONFLICT (target exists, not overwritten): " + str(len(report.conflicts)))
     for src_rel, dest_rel in report.conflicts:
-        print("  " + src_rel + "  ->  " + dest_rel)
-    print("")
+        lines.append("  " + src_rel + "  ->  " + dest_rel)
+    lines.append("")
 
-    print(
+    lines.append(
         "Summary: scanned=" + str(report.scanned)
         + " planned=" + str(len(report.planned))
         + " sorted_ok=" + str(len(report.already_sorted))
@@ -157,6 +161,87 @@ def print_report(root, mode, report):
         + " conflicts=" + str(len(report.conflicts))
         + " missing_tag=" + str(report.missing_tags)
     )
+    return "\n".join(lines)
+
+
+def print_report(root, mode, report):
+    print(format_report(root, mode, report))
+
+
+def run_gui():
+    """tkinter GUI: pick a SONGS folder, inspect the report, apply moves."""
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, scrolledtext
+
+    win = tk.Tk()
+    win.title("Deluge Song-Sorter - DJ-Mode-Kreise")
+    win.geometry("840x560")
+
+    path_var = tk.StringVar(value=str(default_root()))
+    state = {"root": None}
+
+    top = tk.Frame(win)
+    top.pack(fill="x", padx=8, pady=(8, 4))
+    tk.Label(top, text="SONGS-Ordner:").pack(side="left")
+    tk.Entry(top, textvariable=path_var).pack(side="left", fill="x", expand=True, padx=6)
+
+    def choose():
+        picked = filedialog.askdirectory(title="SONGS-Ordner waehlen", initialdir=str(default_root()))
+        if picked:
+            path_var.set(picked)
+
+    tk.Button(top, text="Ordner waehlen...", command=choose).pack(side="left")
+
+    btns = tk.Frame(win)
+    btns.pack(fill="x", padx=8, pady=4)
+    btn_move = tk.Button(btns, text="Sortieren (Move)", state="disabled")
+    status = tk.Label(win, text="Ordner waehlen, dann \"Analyse\" klicken.", anchor="w")
+    status.pack(fill="x", padx=10)
+
+    text = scrolledtext.ScrolledText(win, state="disabled", font=("Menlo", 11))
+    text.pack(fill="both", expand=True, padx=8, pady=(4, 8))
+
+    def show(report, root_dir, mode):
+        text.config(state="normal")
+        text.delete("1.0", "end")
+        text.insert("1.0", format_report(root_dir, mode, report))
+        text.config(state="disabled")
+
+    def on_scan():
+        root_dir = Path(path_var.get()).expanduser()
+        if not root_dir.is_dir():
+            messagebox.showerror("Ordner nicht gefunden", str(root_dir))
+            return
+        status.config(text="Laeuft: Ordner wird gescannt...")
+        win.update()
+        report = scan(root_dir)
+        state["root"] = root_dir
+        show(report, root_dir, "DRY-RUN")
+        btn_move.config(state="normal" if report.planned else "disabled")
+        status.config(text="Scan fertig: {} Songs, {} Moves geplant.".format(report.scanned, len(report.planned)))
+
+    def on_move():
+        root_dir = state["root"]
+        if root_dir is None or root_dir != Path(path_var.get()).expanduser():
+            status.config(text="Zuerst \"Analyse\" fuer den gewaehlten Ordner klicken.")
+            return
+        report = scan(root_dir)
+        if not report.planned:
+            status.config(text="Nichts zu sortieren.")
+            return
+        if not messagebox.askyesno("Sortieren", "Wirklich {} Song-Datei(en) verschieben?".format(len(report.planned))):
+            return
+        execute(root_dir, report)
+        status.config(text="{} Datei(en) verschoben. Scan aktualisiert.".format(len(report.moved)))
+        report = scan(root_dir)
+        show(report, root_dir, "DRY-RUN")
+        btn_move.config(state="normal" if report.planned else "disabled")
+
+    tk.Button(btns, text="Analyse (Dry-run)", command=on_scan).pack(side="left")
+    btn_move.config(command=on_move)
+    btn_move.pack(side="left", padx=8)
+
+    win.mainloop()
 
 
 def main(argv=None):
@@ -169,7 +254,12 @@ def main(argv=None):
         help="path to the SONGS directory (default: /Volumes/DELUGE/SONGS on macOS, ./SONGS otherwise)",
     )
     parser.add_argument("--move", help="actually move the files (default: dry-run)", action="store_true")
+    parser.add_argument("--gui", help="open the tkinter GUI instead of the CLI", action="store_true")
     args = parser.parse_args(argv)
+
+    if args.gui:
+        run_gui()
+        return 0
 
     root = Path(args.songs) if args.songs else default_root()
     if not root.is_dir():

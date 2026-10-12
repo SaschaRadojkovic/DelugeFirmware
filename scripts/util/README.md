@@ -21,14 +21,21 @@ exotics, system skips, planned moves, mismatches, conflicts). `--move`
 actually moves the files; existing target files are never overwritten
 (reported as CONFLICT).
 
+### GUI (no terminal needed)
+
+`python3 song_sorter.py --gui` opens a small tkinter window (tkinter is
+part of standard Python 3; on some Linux distros install `python3-tk`):
+pick the SONGS folder, click **Analyse (Dry-run)** to see the report in
+the window, then **Sortieren (Move)** to apply (with confirmation). The
+wrappers below launch the GUI directly.
+
 ```bash
 python3 song_sorter.py                      # dry-run, default SONGS dir
 python3 song_sorter.py /Volumes/DELUGE/SONGS   # dry-run, explicit path
 python3 song_sorter.py /Volumes/DELUGE/SONGS --move   # apply the moves
 ```
 
-Double-click wrappers (run the script with any arguments and keep the
-window open for the report):
+Double-click wrappers (launch the GUI, no terminal needed):
 
 | OS      | File              |
 |---------|-------------------|
@@ -36,7 +43,7 @@ window open for the report):
 | Windows | `dj-songs.bat`     |
 | Linux   | `dj-songs.sh`      |
 
-The Python script itself is cross-platform; on any OS you can also run:
+CLI on any OS (Python script itself is cross-platform):
 
 ```bash
 python3 song_sorter.py <SONGS-dir> [--move]
