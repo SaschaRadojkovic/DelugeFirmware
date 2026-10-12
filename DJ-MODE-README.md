@@ -28,13 +28,15 @@ Technische Grundlage: `DESIGN-dj-mode.md` (Semantik & Invarianten).
    dabei **gesperrt/stumm, bis sie aktiviert werden** (Design: nichts
    startet ungefragt). Man kann z. B. den neuen Bass-Sound aktivieren,
    während die alten Drums weiterlaufen.
-5. **Finish:** **Long-press SAVE** während des OVERLAP armiert den
-   Finish und **capturert dabei das Tempo des gerade laufenden
-   (Legacy-)Tracks** — das übernimmt der neue Song nach dem Übergang
-   (Preserve-Tempo). Am nächsten Takt-Boundary:
+5. **Finish:** **Long-press SAVE** während des OVERLAP armiert den Finish
+   und löst ihn am nächsten Takt-Boundary aus. **Tempo:** dabei den
+   **TEMPO-Button gedrückt halten**, wenn das Tempo des vorherigen
+   (Legacy-)Tracks behalten werden soll (Preserve-Tempo, gleiche
+   Konvention wie beim normalen Song-Load). Ohne TEMPO übernimmt der
+   neue Song sein eigenes Tempo. Am Boundary:
    - alte (Legacy-)Spuren werden nach einem **2-Sekunden-Tail** (Ausklingen)
      stillgelegt und das alte Song-Objekt aufgeräumt,
-   - globaler Zustand wird übernommen (Tempo des Legacy-Tracks, Swing,
+   - globaler Zustand wird übernommen (Tempo je Preserve-Tempo, Swing,
      Key, Name, Global-FX/Reverb),
    - danach ist wieder normaler Save möglich.
 
