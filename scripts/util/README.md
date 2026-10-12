@@ -27,9 +27,16 @@ python3 song_sorter.py /Volumes/DELUGE/SONGS   # dry-run, explicit path
 python3 song_sorter.py /Volumes/DELUGE/SONGS --move   # apply the moves
 ```
 
-`dj-songs.command` is a macOS-only double-click convenience wrapper around
-the script (keeps the terminal open for the report). The Python script
-itself is cross-platform; on Windows/Linux run:
+Double-click wrappers (run the script with any arguments and keep the
+window open for the report):
+
+| OS      | File              |
+|---------|-------------------|
+| macOS   | `dj-songs.command` |
+| Windows | `dj-songs.bat`     |
+| Linux   | `dj-songs.sh`      |
+
+The Python script itself is cross-platform; on any OS you can also run:
 
 ```bash
 python3 song_sorter.py <SONGS-dir> [--move]

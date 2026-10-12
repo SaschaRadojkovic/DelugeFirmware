@@ -1,0 +1,102 @@
+# DJ Mode (Transition Load) — Funktionsweise & Known Issues
+
+Dieses Feature-Repo baut auf der Deluge Community Firmware auf und ergänzt
+einen **DJ Mode**: Während der aktuelle Song läuft, wird der nächste Song
+geladen und „ingrafted" — der DJ kann den nächsten Track starten, ohne dass
+das Set kurz innehält (kein kompletter Song-Swap mit Stille).
+
+Technische Grundlage: `DESIGN-dj-mode.md` (Semantik & Invarianten).
+
+## Wie es funktioniert
+
+### Ablauf einer Transition
+
+1. **Opt-in + aktiver Clock:** Der Transition Load Mode muss aktiviert sein
+   und der Song muss spielen (Clock läuft).
+2. **Song wählen & laden:** Im Song-Browser den nächsten Song laden. Die
+   Firmware prüft vor dem Load (**Preflight**, `src/deluge/model/song/crossload_plan.cpp`):
+   - aktueller Song spielt im **Session-Modus** (kein Arrangement)
+   - keine Arrangement-Playback/Recording, keine Track-Recording/Overdub
+   - **gleiche Tick-Magnitude** (→ die KREIS-Kreise, s. u.)
+   - **gleiches Session-Layout** (Rows ↔ Rows, Grid ↔ Grid)
+   - genug freie Section-IDs für die neuen Sections
+   - RAM-Reserve des neuen Songs passt in den größten freien Block
+3. **Graft am Takt-Boundary:** Bei Accept wird der neue Song zum nächsten
+   Takt-Grenze (Quantisierung) „ingrafted" — beide Songs sind geladen, die
+   Übergabe passiert nahtlos.
+4. **OVERLAP:** Beide Songs koexistieren. Die Tracks des neuen Songs sind
+   dabei **gesperrt/stumm, bis sie aktiviert werden** (Design: nichts
+   startet ungefragt). Man kann z. B. den neuen Bass-Sound aktivieren,
+   während die alten Drums weiterlaufen.
+5. **Finish:** **Long-press SAVE** während des OVERLAP armiert den
+   Finish. Am nächsten Takt-Boundary:
+   - alte (Legacy-)Spuren werden nach einem **2-Sekunden-Tail** (Ausklingen)
+     stillgelegt und das alte Song-Objekt aufgeräumt,
+   - globaler Zustand wird übernommen (Tempo, Swing, Key, Name,
+     Global-FX/Reverb),
+   - danach ist wieder normaler Save möglich.
+
+### Abbruch / Ablehnung
+
+Wird der Preflight abgelehnt (z. B. unterschiedliche Magnitude, Layout-
+Mismatch), fällt der Load **stumm auf den normalen Hard-Swap** zurück
+(upstream-Verhalten): Der alte Song wird komplett ersetzt, neuer Song wird
+frisch geladen. Es gibt keinen Rückweg mehr, sobald der Load gestartet ist.
+
+## Die drei Kreise (KREIS-1 / KREIS-2 / KREIS-3)
+
+Deluge-Songs speichern eine **Tick-Magnitude** (`inputTickMagnitude` im
+Song-XML, als Attribut im `<song>`-Tag). Sie definiert die zeitliche
+Auflösung der Song-World. **Transition funktioniert nur zwischen Songs mit
+gleicher Magnitude** — deshalb die drei Kompatibilitäts-Kreise:
+
+| Kreis | Magnitude | Bedeutung |
+|-------|-----------|-----------|
+| `KREIS-1` | 1 | feine Tick-Basis |
+| `KREIS-2` | 2 | **Firmware-Default** (Songs ohne Tag laden als 2) |
+| `KREIS-3` | 3 | grobe Tick-Basis |
+
+Songs mit anderen Werten („Exoten", z. B. −1 oder 5) gehören in keinen
+Kreis. Innerhalb eines KREIS-Ordners ist jeder Song-Pair-Load
+magnitude-seitig transition-fähig; Ordnerwechsel = maximal 1 geplanter
+Hard-Swap.
+
+**Tool:** `scripts/util/song_sorter.py` scannt die `SONGS/`-Verzeichnisse
+einer Deluge-Karte und sortiert/listet die Songs in die KREIS-Ordner
+(Dry-run-Standard, `--move` zum Ausführen; Doppelklick-Wrapper pro OS:
+`dj-songs.command` / `dj-songs.bat` / `dj-songs.sh`). Details:
+`scripts/util/README.md`.
+
+## Known Issues
+
+### 1. MIDI-Transpose-Song friert den Load (HW-8, offen)
+
+**Symptom:** Wird ein Song geladen, dessen Legacy-Song einen **aktiven
+Clip auf einem Track mit MIDI-Transpose** enthält, friert die Deluge ein
+— es kommt ein **hohes Dauer-„Piiep"** (Single-Sample-Wiederholung,
+Symptom-Klasse SSI-Underrun). Der Freeze tritt **vor dem OVERLAP** auf,
+d. h. während der Load-/Präparationsphase bzw. am Graft-Boundary; den
+OVERLAP-Zustand erreicht die Transition in diesem Fall gar nicht.
+Mit inaktivem Clip (oder ohne Transpose-Track) läuft der Load sauber
+durch. Status: **offen, bewusst noch ohne Lösungssuche** — Details im
+`HANDOFF.md` (HW-8). **Workaround:** Transpose-Tracks in Legacy-Songs
+nicht aktiv lassen (Clip stummschalten/entfernen), wenn Transition-Loads
+kommen sollen.
+
+### 2. Session → Grid: Transition funktioniert nicht (Design-Limit V1)
+
+Songs mit **unterschiedlichem Session-Layout** (Rows vs. Grid) werden vom
+Preflight mit `SESSION_LAYOUT_MISMATCH` abgelehnt — die Transition schlägt
+ins **Hard-Swap** ab. Das ist **design-konform**: V1 unterstützt nur
+Session-Playback, gemischte Layouts sind bewusst reject. Grid-Songs kann
+man also immer laden (normaler Swap), aber nicht transition-fähig aus
+einem Rows-Song heraus wechseln. Grid-Transitionen sind ein Post-V1-
+Kandidat.
+
+## Referenzen
+
+- `DESIGN-dj-mode.md` — vollständige Design-Semantik, Invarianten, Phasen
+- `HANDOFF.md` — Projektstand, Known-Issue-Historie (HW-6, HW-8), Debug-Rezept
+- `firmware_artifacts/magnitude-kreise-2026-10-07.md` — Scan der Song-Bibliothek
+- `src/deluge/model/song/crossload_*.cpp` — Implementierung
+  (Preflight, Plan, Graft, Transfer, Finish, Lock-Policy)
