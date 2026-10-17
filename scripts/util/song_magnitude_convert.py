@@ -77,20 +77,47 @@
 #      (non_audio_drum.cpp:90, read :106), whose tags are the ones this firmware
 #      really writes: midiOutput (midi_drum.cpp:89) and gateOutput
 #      (gate_drum.cpp:77).
-#   So the decision is made per attribute from the enclosing tag chain, using a
-#   tolerant scanner over `<tag`, `<tag .../>`, `>` and `</tag` (the files are not
-#   well-formed, so no XML parser). A syncLevel inside an <arpeggiator> directly
-#   under instrumentClip/audioClip, or inside a non-audio drum block, keeps its
-#   raw value (counted as synclevel_raw_kept); swingInterval and every other
-#   syncLevel gets +delta (counted as synclevel_scaled): new = old + delta, then
-#   internal = new + 1 - target clamped to 1..9 like the firmware; if the clamp
-#   changed anything the file counts as synclevel_clamped. 0 means "off", stays
-#   0 in both encodings and is counted in neither.
-#   reverbSidechain is the firmware asymmetry case: the <compressor> block under
-#   <reverb> writes the RAW value (song.cpp:1264) but reads it magnitude-converted
-#   (song.cpp:1499-1502). It still gets +delta, because the internal value the
-#   firmware reconstructs (fileValue + 1 - magnitude) is algebraically unchanged
-#   when fileValue and magnitude both grow by delta.
+#   WHY THE FILE VALUE IS THE MUSICAL VALUE (measured on the real library:
+#   "Firewall 4" played its synced delays/LFOs twice as fast after the first
+#   conversion, which is what the previous +delta rule produced):
+#   the internal SyncLevel is MAGNITUDE-RELATIVE - sync.cpp:56-78 turns it into
+#   noteLength = 3 << (SYNC_LEVEL_256TH - level) ticks and names that through
+#   getNoteMagnitudeFfromNoteLength(noteLength, magnitude) (functions.cpp:1854),
+#   and the runtime does the same (sidechain.cpp:97-118 shifts its rate by
+#   9 - syncLevel ticks). So the real duration is
+#       2^(9 - internal) ticks / (96 << magnitude) bars,
+#   i.e. raising the magnitude shortens an unchanged internal value by 2^delta.
+#   The magnitude-coded FILE value is the one that carries the musical value:
+#   file 7 at magnitude 2 -> internal 6 -> "16th-notes", and file 7 at
+#   magnitude 3 -> internal 5 -> "16th-notes" again; file 8 at magnitude 3 ->
+#   internal 6 -> "32nd-notes" (twice as fast - the bug).
+#   Therefore:
+#   a) every syncLevel / swingInterval the firmware READS through
+#      convertSyncLevelFromFileValueToInternalValue keeps its file value
+#      UNCHANGED (counted as synclevel_kept); the firmware re-derives the
+#      internal value from the new inputTickMagnitude itself. Writers that go
+#      this way: sound.cpp:4230 (output / drum arpeggiator), sound.cpp:4173-4195
+#      (lfo1..4), mod_controllable_audio.cpp:422/466 (delay / sidechain),
+#      song.cpp:1203 (swingInterval), and the reverb <compressor> syncLevel,
+#      which song.cpp:1264 writes raw but song.cpp:1499-1502 reads
+#      magnitude-converted - the read decides, so it stays unchanged too.
+#      If value + 1 - target falls outside 1..9 the firmware clamps it and the
+#      value cannot be carried exactly at the target magnitude -> counted as
+#      synclevel_out_of_range (report only).
+#   b) the RAW internal values (clip-level arpeggiator override and non-audio
+#      drums, written with songToConvertSyncLevel == nullptr at
+#      arpeggiator.cpp:1847-1854 and read raw at arpeggiator.cpp:1735-1742,
+#      instrument_clip.cpp:2678, non_audio_drum.cpp:106; the tags this firmware
+#      really writes are midiOutput (midi_drum.cpp:89) and gateOutput
+#      (gate_drum.cpp:77)) store the internal value of the OLD magnitude, so
+#      they must be shifted by -delta (counted as synclevel_raw_shifted; when
+#      the 1..9 clamp bites, synclevel_clamped).
+#   The decision is made per attribute from the enclosing tag chain, using a
+#   tolerant scanner over `<tag`, `<tag .../>`, `>` and `</tag` (the files are
+#   not well-formed, so no XML parser): a syncLevel inside an <arpeggiator>
+#   directly under instrumentClip/audioClip, or inside a non-audio drum block,
+#   is the raw case. 0 means "off", stays 0 in both encodings and is counted in
+#   neither.
 # - Tempo: timePerTimerTick="I" + timerTickFraction="F" form the uint64
 #   (I<<32)|F (samples per timer tick, 64.32 fixed point, both halves are
 #   written as signed int32 text). If either attribute is absent the tempo of a
@@ -175,8 +202,8 @@ TIMER_FRACTION_RE = re.compile(r'\btimerTickFraction\s*=\s*"(-?\d+)"')
 ATTR_NAME_RE = re.compile(r'([A-Za-z_][A-Za-z0-9_.]*)\s*=')
 TAG_NAME_RE = re.compile(r'</?\s*([A-Za-z_][A-Za-z0-9_.]*)')
 KREIS_RE = re.compile(r"^KREIS-(\d+)/")
-CATEGORIES = ("notes", "instances", "automation", "decimal", "synclevel_scaled",
-              "synclevel_raw_kept", "tempo", "zoom")
+CATEGORIES = ("notes", "instances", "automation", "decimal", "synclevel_kept",
+              "synclevel_raw_shifted", "tempo", "zoom")
 
 
 class Reject(Exception):
@@ -254,13 +281,31 @@ def scale_automation_pos(pos, delta):
     return new_body | flag
 
 
-def sync_file_value(value, delta, target_mag):
-    """New SyncLevel file value; the firmware clamps the internal value to 1..9."""
+def sync_file_value(value, target_mag):
+    """Magnitude-coded SyncLevel: the file value is kept as it is.
+
+    The firmware derives the magnitude-relative internal value from it at load
+    time (internal = file + 1 - magnitude, song.cpp:5817), which keeps the
+    musical duration identical across magnitudes. Returns (file value,
+    out_of_range) where out_of_range means the firmware would clamp that
+    internal value at the target magnitude.
+    """
     if value == 0:
         return 0, False  # 0 means "off" (song.cpp:5821) and stays off
-    internal = value + delta + 1 - target_mag
-    clamped = max(1, min(9, internal))
-    return clamped - 1 + target_mag, clamped != internal
+    return value, not (1 <= value + 1 - target_mag <= 9)
+
+
+def raw_sync_value(value, delta):
+    """Raw (clip-override / non-audio-drum) SyncLevel: shift by -delta.
+
+    The file holds the internal value of the old magnitude, and that internal
+    value is magnitude-relative, so a magnitude increase of delta must lower it
+    by delta to keep the same duration. Returns (new value, clamped)."""
+    if value == 0:
+        return 0, False
+    shifted = value - delta
+    clamped = max(1, min(9, shifted))
+    return clamped, clamped != shifted
 
 
 def iter_blob_records(hexdata, stride):
@@ -502,7 +547,7 @@ def convert_text(text, src_mag, target_mag, counts):
 
 
 def replace_sync_values(text, delta, target_mag, counts):
-    """Scale the magnitude-coded sync values in place, keep the raw ones.
+    """Keep the magnitude-coded sync values, shift the raw ones by -delta.
 
     A single left-to-right pass: the earlier attribute rewrites may have shifted
     offsets, so the raw / magnitude-coded classification is done on this text.
@@ -512,15 +557,19 @@ def replace_sync_values(text, delta, target_mag, counts):
     for match, is_raw in sync_matches(text):
         value = int(match.group(2))
         if is_raw:
+            new_value, was_clamped = raw_sync_value(value, delta)
             if value != 0:
-                counts["synclevel_raw_kept"] += 1
-            continue  # raw internal value: the firmware reads it back as is
-        if value == 0:
-            continue  # 0 means "off" (song.cpp:5821) and stays off
-        new_value, was_clamped = sync_file_value(value, delta, target_mag)
-        counts["synclevel_scaled"] += 1
-        if was_clamped:
-            counts["synclevel_clamped"] += 1
+                counts["synclevel_raw_shifted"] += 1
+            if was_clamped:
+                counts["synclevel_clamped"] += 1
+        else:
+            new_value, out_of_range = sync_file_value(value, target_mag)
+            if value != 0:
+                counts["synclevel_kept"] += 1
+            if out_of_range:
+                counts["synclevel_out_of_range"] += 1
+        if new_value == value:
+            continue
         pieces.append(text[last:match.start()])
         pieces.append(rewrite_value(match, "%d" % new_value))
         last = match.end()
@@ -577,8 +626,8 @@ def collect_tick_values(text):
 def collect_sync_values(text):
     """All SyncLevel / swingInterval file values with their encoding, file order.
 
-    Each entry is (file value, is raw internal value); the raw ones must survive
-    a conversion unchanged.
+    Each entry is (file value, is raw internal value); the magnitude-coded ones
+    must survive a conversion unchanged, the raw ones shifted by -delta.
     """
     return [(int(match.group(2)), is_raw) for match, is_raw in sync_matches(text)]
 
@@ -633,7 +682,8 @@ class FileRecord:
 
 
 def new_counts():
-    return {category: 0 for category in CATEGORIES + ("synclevel_clamped",)}
+    return {category: 0 for category in CATEGORIES + ("synclevel_clamped",
+                                                      "synclevel_out_of_range")}
 
 
 def convert_one(rel_src, src_root, target_mag, moves_map_serialized):
@@ -758,9 +808,9 @@ def run_verify(src_dir, dst_dir, target_mag, moves_path, keep_rejected=False):
             )
             problems += 1
             continue
-        # Invariant 3: magnitude-coded SyncLevel / swingInterval shifted (firmware
-        # clamp allowed), raw clip / non-audio-drum arp values kept unchanged.
-        expected_sync = [(value if is_raw else sync_file_value(value, delta, target_mag)[0], is_raw)
+        # Invariant 3: magnitude-coded SyncLevel / swingInterval unchanged, raw
+        # clip / non-audio-drum arp values shifted by -delta (firmware clamp).
+        expected_sync = [(raw_sync_value(value, delta)[0] if is_raw else value, is_raw)
                          for value, is_raw in src_sync]
         if dst_sync != expected_sync:
             lines.append("VERIFY FAIL %s: syncLevel/swingInterval values differ" % rel)
@@ -814,9 +864,9 @@ def format_record_line(record):
         " ".join("%s=%d" % (c, counts.get(c, 0)) for c in CATEGORIES),
     ]
     line = " | ".join(parts)
-    clamped = counts.get("synclevel_clamped", 0)
-    if clamped:
-        line += " | synclevel_clamped=%d" % clamped
+    for flag in ("synclevel_clamped", "synclevel_out_of_range"):
+        if counts.get(flag, 0):
+            line += " | %s=%d" % (flag, counts[flag])
     line += " | " + record.status
     return line
 
@@ -864,6 +914,7 @@ def run_convert(src_dir, dst_dir, target_mag, move, jobs, moves_path, keep_rejec
     reject_reasons = {}
     category_sums = {category: 0 for category in CATEGORIES}
     clamped_total = 0
+    out_of_range_total = 0
     review_counts = {}
 
     # Destination-path conflicts are detectable from names alone: resolve them
@@ -927,6 +978,7 @@ def run_convert(src_dir, dst_dir, target_mag, move, jobs, moves_path, keep_rejec
             for category in CATEGORIES:
                 category_sums[category] += record.counts.get(category, 0)
             clamped_total += record.counts.get("synclevel_clamped", 0)
+            out_of_range_total += record.counts.get("synclevel_out_of_range", 0)
         for name in record.needs_review:
             review_counts[name] = review_counts.get(name, 0) + 1
         report_lines.append(format_record_line(record))
@@ -941,7 +993,11 @@ def run_convert(src_dir, dst_dir, target_mag, move, jobs, moves_path, keep_rejec
         "Rejections by reason: " + (", ".join("%s=%d" % kv for kv in sorted(reject_reasons.items())) or "none")
     )
     report_lines.append("Category sums: " + " ".join("%s=%d" % (c, category_sums[c]) for c in CATEGORIES))
-    report_lines.append("SyncLevel clamped values: %d" % clamped_total)
+    report_lines.append(
+        "SyncLevel raw values clamped to 1..9: %d; magnitude-coded values the "
+        "firmware cannot express at the target magnitude: %d"
+        % (clamped_total, out_of_range_total)
+    )
     report_lines.append(
         "Not scaled (needs review): "
         + (", ".join("%s in %d file(s)" % (name, count) for name, count in sorted(review_counts.items())) or "none")
