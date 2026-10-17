@@ -209,22 +209,46 @@ def test_triplets_level_downscale_must_be_divisible():
 
 # --- sync levels ------------------------------------------------------------
 
-def test_sync_level_and_swing_interval_shift_by_delta():
+def firmware_sync_note_magnitude(file_value, magnitude):
+    """The note magnitude the firmware derives from a magnitude-coded SyncLevel
+    file value (sync.cpp:56-78 -> getNoteMagnitudeFfromNoteLength,
+    functions.cpp:1854-1863). It is what the user sees and what the effect
+    actually syncs to, so a conversion must keep it identical."""
+    internal = max(1, min(9, file_value + 1 - magnitude))
+    note_length = 3 << (9 - internal)
+    note_magnitude = -5 - magnitude
+    level = 3
+    while level < note_length:
+        note_magnitude += 1
+        level <<= 1
+    return note_magnitude
+
+
+def test_keeping_the_file_value_is_what_preserves_the_note_value():
+    # The rule the converter follows, shown against the old +delta rule:
+    # file 7 stays "16th" from magnitude 2 to 3; file 8 at magnitude 3 is one
+    # step faster ("32nd") - that was the Firewall 4 bug.
+    assert firmware_sync_note_magnitude(7, 2) == firmware_sync_note_magnitude(7, 3)
+    assert firmware_sync_note_magnitude(7, 2) != firmware_sync_note_magnitude(8, 3)
+
+
+def test_sync_level_and_swing_interval_stay_unchanged():
     text = song_text(2, 'syncLevel="7"\n\tswingInterval="8"\n\t\tsidechain\n\t\t\tsyncLevel="0"')
     out, counts = convert(text, 2)
-    assert 'syncLevel="8"' in out
-    assert 'swingInterval="9"' in out
+    assert 'syncLevel="7"' in out
+    assert 'swingInterval="8"' in out
     assert 'syncLevel="0"' in out  # 0 means "off" and stays off
-    assert counts["synclevel_scaled"] == 2  # the OFF value is not counted as scaled
-    assert counts["synclevel_raw_kept"] == 0
+    assert counts["synclevel_kept"] == 2  # the OFF value is not counted
+    assert counts["synclevel_raw_shifted"] == 0
     assert counts["synclevel_clamped"] == 0
 
 
-def test_arp_override_stays_raw_while_the_output_arp_is_scaled():
+def test_arp_override_shifts_by_minus_delta_while_the_others_stay():
     # Both encodings coexist in one file: the sound-level arpeggiator is written
     # magnitude-coded (sound.cpp:4230 -> arpeggiator.cpp:1849), the clip-level
-    # override with the raw internal value (instrument_clip.cpp:2405 passes
-    # nullptr -> arpeggiator.cpp:1852). SONG490.XML is exactly this case.
+    # override with the raw internal value of that moment's magnitude
+    # (instrument_clip.cpp:2405 passes nullptr -> arpeggiator.cpp:1852).
+    # SONG490.XML is exactly this case.
     text = song_text(
         2,
         '<output name="A">\n'
@@ -238,15 +262,15 @@ def test_arp_override_stays_raw_while_the_output_arp_is_scaled():
         "</instrumentClip>",
     )
     out, counts = convert(text, 2)
-    assert '<lfo1 type="triangle" syncLevel="7" />' in out  # 6 -> 7
-    assert '<arpeggiator mode="off" numOctaves="2" syncLevel="8" />' in out  # output arp 7 -> 8
-    assert '<arpeggiator mode="up" numOctaves="1" syncLevel="8" />' in out  # override keeps 8
+    assert '<lfo1 type="triangle" syncLevel="6" />' in out  # magnitude-coded: kept
+    assert '<arpeggiator mode="off" numOctaves="2" syncLevel="7" />' in out  # output arp: kept
+    assert '<arpeggiator mode="up" numOctaves="1" syncLevel="7" />' in out  # raw: 8 -> 7
     assert 'length="384"' in out
-    assert counts["synclevel_scaled"] == 2
-    assert counts["synclevel_raw_kept"] == 1
+    assert counts["synclevel_kept"] == 2
+    assert counts["synclevel_raw_shifted"] == 1
 
 
-def test_non_audio_drum_arp_sync_level_stays_raw():
+def test_non_audio_drum_arp_sync_level_shifts_too():
     # non_audio_drum.cpp:90 passes nullptr too; its tags are midiOutput
     # (midi_drum.cpp:89) and gateOutput (gate_drum.cpp:77).
     text = song_text(
@@ -260,27 +284,36 @@ def test_non_audio_drum_arp_sync_level_stays_raw():
         "</output>",
     )
     out, counts = convert(text, 2)
-    assert 'syncLevel="5"' in out
-    assert counts["synclevel_raw_kept"] == 1
-    assert counts["synclevel_scaled"] == 0
+    assert 'syncLevel="4"' in out
+    assert counts["synclevel_raw_shifted"] == 1
+    assert counts["synclevel_kept"] == 0
 
 
-def test_reverb_sidechain_sync_level_is_scaled_despite_the_raw_write():
+def test_reverb_sidechain_sync_level_stays_despite_the_raw_write():
     # song.cpp:1264 writes the reverb <compressor> syncLevel raw but
-    # song.cpp:1499-1502 reads it magnitude-converted, so +delta keeps the
-    # internal value the firmware reconstructs identical.
+    # song.cpp:1499-1502 reads it magnitude-converted - the read decides, so the
+    # file value carries the musical value and stays.
     text = song_text(2, '<reverb>\n\t<compressor syncLevel="4" attack="1" />\n</reverb>')
     out, counts = convert(text, 2)
-    assert 'syncLevel="5"' in out
-    assert counts["synclevel_scaled"] == 1
-    assert counts["synclevel_raw_kept"] == 0
+    assert 'syncLevel="4"' in out
+    assert counts["synclevel_kept"] == 1
+    assert counts["synclevel_raw_shifted"] == 0
 
 
-def test_sync_level_is_clamped_like_the_firmware():
-    # internal = 8 + 4 + 1 - 3 = 10 -> firmware clamps to 9 -> file value 11.
-    text = song_text(-1, 'syncLevel="8"')
-    out, counts = convert(text, -1)
-    assert 'syncLevel="11"' in out
+def test_sync_value_the_target_magnitude_cannot_express_is_reported():
+    # 2 + 1 - 3 = 0, so the firmware clamps the internal value to 1 and the
+    # duration cannot be carried exactly. Kept as is and reported.
+    text = song_text(2, 'syncLevel="2"')
+    out, counts = convert(text, 2)
+    assert 'syncLevel="2"' in out
+    assert counts["synclevel_out_of_range"] == 1
+
+
+def test_raw_sync_level_is_clamped_like_the_firmware():
+    # A raw override at the fastest level cannot shift down below 1.
+    text = song_text(2, '<instrumentClip length="192">\n\t<arpeggiator syncLevel="1" />\n</instrumentClip>')
+    out, counts = convert(text, 2)
+    assert 'syncLevel="1"' in out
     assert counts["synclevel_clamped"] == 1
 
 
@@ -367,11 +400,12 @@ def test_legacy_xml_notes_are_rejected():
 # --- whole file handling ----------------------------------------------------
 
 def test_unknown_tags_and_malformed_markup_survive_byte_exact():
-    # "duplicate attribute": not well formed XML; only the syncLevel value changes.
+    # "duplicate attribute": not well formed XML; only the magnitude tag and the
+    # tempo pair change, the magnitude-coded syncLevel value stays.
     malformed = 'midiLoopback="1" sidechain\n\t\tsyncLevel="6"\n\t\tsidechain="7"'
     text = song_text(2, malformed)
     out, _counts = convert(text, 2)
-    assert '\tmidiLoopback="1" sidechain\n\t\tsyncLevel="7"\n\t\tsidechain="7"\n' in out
+    assert '\tmidiLoopback="1" sidechain\n\t\tsyncLevel="6"\n\t\tsidechain="7"\n' in out
 
 
 def test_magnitude_tag_is_updated_in_place():
@@ -480,7 +514,7 @@ def test_verify_accepts_a_good_copy_and_rejects_a_tampered_one(tmp_path):
     assert smc.main([str(src), str(dst), "--move", "--moves-map", str(moves)]) == 0
     assert smc.main(["--verify", str(src), str(dst), "--moves-map", str(moves)]) == 0
 
-    (dst / "g/a.XML").write_text((dst / "g/a.XML").read_text().replace('syncLevel="8"', 'syncLevel="6"'),
+    (dst / "g/a.XML").write_text((dst / "g/a.XML").read_text().replace('syncLevel="7"', 'syncLevel="9"'),
                                  encoding="utf-8")
     assert smc.main(["--verify", str(src), str(dst), "--moves-map", str(moves)]) != 0
 

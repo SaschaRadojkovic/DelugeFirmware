@@ -80,16 +80,31 @@ Scaled: note blobs (`noteData`/`noteDataWithLift`/`noteDataWithSplitProb`/
 (pos+length, not the clip code), automation node positions (bit 31 =
 "interpolated" is kept), decimal `length`/`trackLength`/
 `currentTrackInstanceArrangementPos`/`tripletsLevel`, the
-`xZoom*`/`xScroll*` display fields, `syncLevel`/`swingInterval` (firmware clamp
-1..9), and the 64.32 tempo pair so BPM stays identical. Not scaled: sample
-positions, `preview`, `notePattern`, row-based `yScroll*`/`drums*`.
+`xZoom*`/`xScroll*` display fields, and the 64.32 tempo pair so BPM stays
+identical. Not scaled: sample positions, `preview`, `notePattern`, row-based
+`yScroll*`/`drums*`.
 
-SyncLevel has two encodings in one file: `syncLevel` inside an `<arpeggiator>`
-directly under `instrumentClip`/`audioClip` (clip override) or inside a
-non-audio drum block (`midiOutput`/`gateOutput`) holds the RAW internal value and
-is left alone (`synclevel_raw_kept`); everything else — including the
-output-level arpeggiator, the LFOs and `swingInterval` — is magnitude-coded and
-gets +delta (`synclevel_scaled`).
+SyncLevel has two encodings in one file, and they move in opposite directions:
+the internal SyncLevel is magnitude-relative (`sync.cpp:56-78` turns it into
+`3 << (9 - level)` ticks and names that against the song magnitude), so
+
+* every `syncLevel`/`swingInterval` the firmware reads through
+  `convertSyncLevelFromFileValueToInternalValue` — the output-level arpeggiator,
+  the LFOs, delay, sidechain, `swingInterval`, and the reverb `<compressor>`
+  syncLevel — **keeps its file value** (`synclevel_kept`): the file value is the
+  magnitude-independent note value, and the new `inputTickMagnitude` re-derives
+  the internal value. Writing `+delta` here (the first version of this tool)
+  made synced delays/LFOs/swing play `2^delta` too fast — heard as "the rhythm
+  is wrong" in `Firewall 4.XML`.
+* the **raw** values — `syncLevel` inside an `<arpeggiator>` directly under
+  `instrumentClip`/`audioClip` (clip override) or inside a non-audio drum block
+  (`midiOutput`/`gateOutput`) — hold the internal value of the old magnitude and
+  are shifted by `-delta` (`synclevel_raw_shifted`, clamped to 1..9 like the
+  firmware -> `synclevel_clamped`).
+
+`0` means "off" and stays `0`. If a kept file value would make the firmware
+clamp the internal value outside 1..9 at the target magnitude, the value cannot
+be carried exactly and is reported as `synclevel_out_of_range`.
 
 Rejects (file untouched unless `--keep-rejected`): `lossy_downscale`,
 `tick_overflow`, `unknown_note_format`, `ambiguous_note_stride` (a note blob
