@@ -58,6 +58,17 @@ Rewrites every song XML from its `inputTickMagnitude` to a target magnitude
 text (no XML parser: 284 of 1540 library files are not well formed), only the
 tick-carrying attributes/hex blobs change, everything else stays byte-exact.
 
+**STATUS (2026-10-17): not the product path.** Both converted libraries — the
+first one (SyncLevel `+delta`) and the corrected one (commit `04f4c3b4`) —
+failed the on-device hearing test; `Firewall 4.XML` played a completely
+irregular rhythm. The card was restored from the untouched backup
+(`~/DelugeBackup-2026-10-17/SONGS`, `diff -rq` = 0 differences). Passing all of
+this tool's own invariants only proves self-consistency, not that the format
+model is complete. Keep the tool and its documented format facts; do not
+convert the production library again until the tick/sync semantics are proven on
+a single song on the device. DJ-mode V1 stays with same-magnitude folders
+(KREIS circles, `song_sorter.py`).
+
 ```bash
 # dry-run, writes nothing, prints the per-file report + summary
 python3 song_magnitude_convert.py SRC_DIR DST_DIR
