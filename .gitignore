@@ -40,3 +40,8 @@ __pycache__
 
 .deluge_hex_key
 firmware_artifacts/
+
+# lokale Agent-Reste
+.pi/
+.pi-subagents/
+.pytest_cache/
