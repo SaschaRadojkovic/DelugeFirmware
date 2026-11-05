@@ -326,7 +326,7 @@ void wait_for_flush(void) {
 
 #if ENABLE_TEXT_OUTPUT
 	SEGGER_RTT_printf(0, "COMMIT: %s\n", kCommitShort);
-	faultSysexLineText(hardFault ? "XFAULT hard" : "XFAULT freeze");
+	faultSysexLineText(exception_type == SOFT_FAULT ? "XFAULT freeze" : "XFAULT hard");
 	faultSysexLineText("XFAULT commit");
 	faultSysexLineText(kCommitShort);
 #endif
