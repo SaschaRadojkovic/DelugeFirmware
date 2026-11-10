@@ -142,7 +142,7 @@ Transport bringt saubere Synchronisation.
 keine Analyse**. Der SHIFT-Weg läuft über den Upstream-„late start“, also
 Start zum aktuellen Tick statt am Raster. Bei Clips, die erst kurz vorher in
 den laufenden Song übernommen (gegraftet) wurden, fehlt offenbar die
-Verankerung an den aktuellen Session-Takt. **Status: offen** (`TODO-25219806`).
+Verankerung an den aktuellen Session-Takt. **Status: Fix im Branch** (`47bc689b`, Re-Sync bei Instant-Aktivierung; Build + Tests grün), **Geräte-Test ausstehend** (`TODO-25219806`).
 
 ## Referenzen
 
