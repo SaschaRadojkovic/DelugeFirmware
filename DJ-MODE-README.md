@@ -111,9 +111,7 @@ spielt.
 **Einordnung:** Anzeig-/Toggle-Sequenz-Problem, kein Audio-Problem (die
 Lock-Policy selbst arbeitet korrekt — die Spur ist tatsächlich stumm).
 Verwandt mit HW-3 (Locked-Tracks nicht gedimt) und dem bekannten
-`activeIfNoSolo`-Verhalten. **Status: offen**, Fix-Richtung:
-LED/Display für gesperrte Spuren auf rot erzwingen und den ersten Druck
-direkt als Aktivierung werten. Getestet auf `djmode-on-v1.3.0`-Basis
+`activeIfNoSolo`-Verhalten. **Status: Fix im Branch** (`b2403848`), **Geräte-Test ausstehend**. Getestet auf `djmode-on-v1.3.0`-Basis
 (Nutzerbefund 2026-11-17).
 
 ### 4. Clip-Cursor laufen im OVERLAP spurweise unterschiedlich (HW-10, offen)
@@ -129,7 +127,7 @@ nie gestartet werden — ihre Position ist damit möglicherweise undefiniert.
 Ob die Cursor-Richtung auch **hörbar** falsch ist (echte Playback-Position)
 oder **nur die Anzeige**, ist der entscheidende nächste Test: Spur
 aktivieren und beobachten, ob der Cursor danach korrekt läuft.
-**Status: offen** (`TODO-23602a07`, Details + Vor-Ortung dort).
+**Status: Fix im Branch** (`b2403848`), **Geräte-Test ausstehend** — Ursache gefunden (`TODO-23602a07`).
 
 ### 5. SHIFT + Mute im OVERLAP: neuer Track startet außerhalb der Phase (HW-11, offen)
 
