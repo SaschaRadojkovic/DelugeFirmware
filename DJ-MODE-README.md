@@ -97,10 +97,30 @@ man also immer laden (normaler Swap), aber nicht transition-fähig aus
 einem Rows-Song heraus wechseln. Grid-Transitionen sind ein Post-V1-
 Kandidat.
 
+### 3. Geladene (gesperrte) Spuren leuchten grün — Aktivierung erst beim zweiten Druck (HW-9, offen)
+
+**Symptom:** Nach dem Graft ins OVERLAP sind die Spuren des neuen Songs
+zwar stumm und launch-gesperrt, aber eine Spur, die **nicht stumm
+gespeichert** war, leuchtet **grün**. Die Anzeige zeigt also den
+gespeicherten Zustand statt des tatsächlichen Lock-Zustands — korrekt
+wären alle neuen Spuren rot (bzw. gedimmt). Wer die Spur starten will,
+muss **zweimal** drücken: der erste Druck schaltet auf rot (Toggle ins
+Inaktive), erst der zweite Druck aktiviert die Spur wirklich und sie
+spielt.
+
+**Einordnung:** Anzeig-/Toggle-Sequenz-Problem, kein Audio-Problem (die
+Lock-Policy selbst arbeitet korrekt — die Spur ist tatsächlich stumm).
+Verwandt mit HW-3 (Locked-Tracks nicht gedimt) und dem bekannten
+`activeIfNoSolo`-Verhalten. **Status: offen**, Fix-Richtung:
+LED/Display für gesperrte Spuren auf rot erzwingen und den ersten Druck
+direkt als Aktivierung werten. Getestet auf `djmode-on-v1.3.0`-Basis
+(Nutzerbefund 2026-11-17).
+
 ## Referenzen
 
 - `DESIGN-dj-mode.md` — vollständige Design-Semantik, Invarianten, Phasen
-- `HANDOFF.md` — Projektstand, Known-Issue-Historie (HW-6, HW-8), Debug-Rezept
+- `HANDOFF.md` — Projektstand, offene Aufgaben, Known-Issue-Historie (HW-3, HW-6, HW-8, HW-9)
+- `KNOWLEDGE.md` — Build-/Testbefehle, Geräte-Rezepte (Flash, SysEx-Log), Songformat-Fakten, HW-Befund-Tabelle
 - `firmware_artifacts/magnitude-kreise-2026-10-07.md` — Scan der Song-Bibliothek
 - `src/deluge/model/song/crossload_*.cpp` — Implementierung
   (Preflight, Plan, Graft, Transfer, Finish, Lock-Policy)
