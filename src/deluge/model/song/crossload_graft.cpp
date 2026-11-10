@@ -205,6 +205,31 @@ void commitCrossloadGraft(Song* current, Song* source, const CrossloadPlan& plan
 		else {
 			output->setActiveClip(nullptr, PgmChangeSend::NEVER);
 		}
+
+		// HW-9 + HW-10 (DJ-Mode): a transferred track carries its saved
+		// session-mode flags from the source song - activeIfNoSolo, and for
+		// files saved while soloing also soloingInSessionMode. Those flags say
+		// "playing" while the lock policy keeps the track silent, so the grid
+		// painted a green LED, the first press toggled a clip that had never
+		// been started (and armed a stop for it, session.cpp:1180), and the
+		// running light swept from the stale loaded position - per Clip
+		// forwards or backwards (session_view.cpp:2256 gates on
+		// Song::isClipActive). Normalize the play flags to what the policy
+		// actually enforces: locked means not playing. Plain bool writes only,
+		// so this stays inside the no-fail commit (DESIGN 4.3 Phase C).
+		// The activeClip chosen above is untouched - the E170 invariant (HW-2)
+		// needs output->activeClip, not session activeness. Without clearing
+		// soloingInSessionMode a solo-saved new track would also solo away the
+		// legacy song (Song::isClipActive, song.cpp:4275-4277). The activation
+		// press clears the locks and the normal launch path sets both flags and
+		// setPos(0) again (session.cpp:620-626).
+		for (int32_t c = 0; c < current->sessionClips.getNumElements(); c++) {
+			Clip* clip = current->sessionClips.getClipAtIndex(c);
+			if (clip->output == output) {
+				clip->activeIfNoSolo = false;
+				clip->soloingInSessionMode = false;
+			}
+		}
 	}
 
 	// Stage 4: hibernation list. Hibernating instruments are silent by
