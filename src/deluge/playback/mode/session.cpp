@@ -1222,8 +1222,23 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 	// quantized path and !playback already behave.
 	if (crossloadJustActivated && doInstant && playbackHandler.isEitherClockActive()
 	    && currentSong->isClipActive(clip)) {
+		// HW-11 diagnostics (debug build only) — the mechanism of the offset is
+		// still unexplained, so print both sides of the re-sync instead of
+		// guessing: where the clip thought it was vs. where the session is.
+		D_PRINTLN("xla-activate: BEFORE instant re-sync live=%d lastProcessed=%d loop=%d session=%d",
+		          (int32_t)clip->getLivePos(), (int32_t)clip->lastProcessedPos, clip->loopLength,
+		          (int32_t)playbackHandler.lastSwungTickActioned);
 		reSyncClipToSongTicks(clip);
-		D_PRINTLN("xla-activate: instant start re-synced to song ticks");
+		D_PRINTLN("xla-activate: AFTER instant re-sync live=%d lastProcessed=%d session=%d", (int32_t)clip->getLivePos(),
+		          (int32_t)clip->lastProcessedPos, (int32_t)playbackHandler.lastSwungTickActioned);
+	}
+	else if (crossloadJustActivated) {
+		// Comparison point: the quantized (plain press) activation, which the
+		// user reports as correct — same fields, so the two paths can be
+		// diffed from one log.
+		D_PRINTLN("xla-activate: QUANTIZED live=%d lastProcessed=%d loop=%d session=%d",
+		          (int32_t)clip->getLivePos(), (int32_t)clip->lastProcessedPos, clip->loopLength,
+		          (int32_t)playbackHandler.lastSwungTickActioned);
 	}
 
 	armingChanged();
