@@ -1031,6 +1031,8 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 	// (no popup for legacy tracks: the finish sequence merely launch-blocks
 	// them; silent for unregistered outputs: fail-safe per 4.4). Disarming a
 	// playing/armed clip is never blocked.
+	// HW-11 (DJ-Mode): set when this very press activated a locked new track.
+	bool crossloadJustActivated = false;
 	if (!clip->activeIfNoSolo && clip->armState == ArmState::OFF) {
 		CrossloadTrackLocks* locks = crossloadRuntime.lockTable.lookup(clip->output);
 		if (!evaluateCrossloadTrack(crossloadRuntime.machine.state(), locks).launchAllowed) {
@@ -1041,6 +1043,7 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 				}
 				return;
 			}
+			crossloadJustActivated = true;
 		}
 	}
 
@@ -1191,6 +1194,20 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 				clip->activeIfNoSolo = false;
 			}
 		}
+	}
+
+	// HW-11 (DJ-Mode): an "instant" (shift) start of a track that was still
+	// locked in the transition comes in off the session grid — the clip was
+	// grafted in mid-session and never went through a launch, so its phase is
+	// whatever the upstream late-start arithmetic produced for it. Anchor it to
+	// the running session's swung tick with the upstream re-sync (the same
+	// setPos + resumePlayback pair reSyncClipToSongTicks uses everywhere).
+	// Only on activation presses, and only while a clock is running - the
+	// quantized path and !playback already behave.
+	if (crossloadJustActivated && doInstant && playbackHandler.isEitherClockActive()
+	    && currentSong->isClipActive(clip)) {
+		reSyncClipToSongTicks(clip);
+		D_PRINTLN("xla-activate: instant start re-synced to song ticks");
 	}
 
 	armingChanged();
