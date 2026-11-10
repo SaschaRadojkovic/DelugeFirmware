@@ -131,10 +131,23 @@ oder **nur die Anzeige**, ist der entscheidende nächste Test: Spur
 aktivieren und beobachten, ob der Cursor danach korrekt läuft.
 **Status: offen** (`TODO-23602a07`, Details + Vor-Ortung dort).
 
+### 5. SHIFT + Mute im OVERLAP: neuer Track startet außerhalb der Phase (HW-11, offen)
+
+**Symptom:** Drückt man den Mute-/Track-Button des neuen Tracks **normal**,
+startet die Spur quantisiert im Takt — alles synchron. Mit **SHIFT + Mute**
+(Sofort-Start) startet sie **daneben**; erst Stop und erneutes Play auf dem
+Transport bringt saubere Synchronisation.
+
+**Einordnung:** Nutzerbefund auf `djmode-on-v1.3.0` (2026-11-17), **noch
+keine Analyse**. Der SHIFT-Weg läuft über den Upstream-„late start“, also
+Start zum aktuellen Tick statt am Raster. Bei Clips, die erst kurz vorher in
+den laufenden Song übernommen (gegraftet) wurden, fehlt offenbar die
+Verankerung an den aktuellen Session-Takt. **Status: offen** (`TODO-25219806`).
+
 ## Referenzen
 
 - `DESIGN-dj-mode.md` — vollständige Design-Semantik, Invarianten, Phasen
-- `HANDOFF.md` — Projektstand, offene Aufgaben, Known-Issue-Historie (HW-3, HW-6, HW-8, HW-9, HW-10)
+- `HANDOFF.md` — Projektstand, offene Aufgaben, Known-Issue-Historie (HW-3, HW-6, HW-8, HW-9, HW-10, HW-11)
 - `KNOWLEDGE.md` — Build-/Testbefehle, Geräte-Rezepte (Flash, SysEx-Log), Songformat-Fakten, HW-Befund-Tabelle
 - `firmware_artifacts/magnitude-kreise-2026-10-07.md` — Scan der Song-Bibliothek
 - `src/deluge/model/song/crossload_*.cpp` — Implementierung
