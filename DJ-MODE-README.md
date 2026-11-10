@@ -116,10 +116,25 @@ LED/Display für gesperrte Spuren auf rot erzwingen und den ersten Druck
 direkt als Aktivierung werten. Getestet auf `djmode-on-v1.3.0`-Basis
 (Nutzerbefund 2026-11-17).
 
+### 4. Clip-Cursor laufen im OVERLAP spurweise unterschiedlich (HW-10, offen)
+
+**Symptom:** Nach dem Load im Übergangsmodus (OVERLAP, vor dem Finish)
+laufen die Lauflicht-Cursor der Spuren **uneinheitlich** — manche Spuren
+zählen rückwärts, manche vorwärts.
+
+**Einordnung:** Nutzerbefund auf `djmode-on-v1.3.0` (2026-11-17), **noch
+keine Analyse**. Auffällig ist, dass der Graft die Clips unverändert
+übernimmt (nur die Section wird umgebogen) und die neuen Clips im OVERLAP
+nie gestartet werden — ihre Position ist damit möglicherweise undefiniert.
+Ob die Cursor-Richtung auch **hörbar** falsch ist (echte Playback-Position)
+oder **nur die Anzeige**, ist der entscheidende nächste Test: Spur
+aktivieren und beobachten, ob der Cursor danach korrekt läuft.
+**Status: offen** (`TODO-23602a07`, Details + Vor-Ortung dort).
+
 ## Referenzen
 
 - `DESIGN-dj-mode.md` — vollständige Design-Semantik, Invarianten, Phasen
-- `HANDOFF.md` — Projektstand, offene Aufgaben, Known-Issue-Historie (HW-3, HW-6, HW-8, HW-9)
+- `HANDOFF.md` — Projektstand, offene Aufgaben, Known-Issue-Historie (HW-3, HW-6, HW-8, HW-9, HW-10)
 - `KNOWLEDGE.md` — Build-/Testbefehle, Geräte-Rezepte (Flash, SysEx-Log), Songformat-Fakten, HW-Befund-Tabelle
 - `firmware_artifacts/magnitude-kreise-2026-10-07.md` — Scan der Song-Bibliothek
 - `src/deluge/model/song/crossload_*.cpp` — Implementierung
