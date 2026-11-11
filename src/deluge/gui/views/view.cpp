@@ -291,7 +291,7 @@ doEndMidiLearnPressSession:
 							// reject - at an internal-RAM wall the finish teardown
 							// can't allocate new heads for the grafted tracks and the
 							// tails crackle. First long-press warns and does NOT arm;
-							// a second long-press STARTED within 3 s finishes despite
+							// a second long-press STARTED within 8 s finishes despite
 							// the shortage (Nutzer-Spezifikation 18.11.).
 							// (Device test 2026-11-18, bin 6d439a25-dirty: the old
 							// audioSampleTimer window could never be satisfied - a
@@ -303,7 +303,7 @@ doEndMidiLearnPressSession:
 							GeneralMemoryAllocator::get().getFreeSpaceInRegion(MEMORY_REGION_INTERNAL, &intFree,
 							                                                  &intLargest);
 							// "hold SAVE again" confirms the forced finish only if the
-							// confirming press STARTED within 3 s of the warning
+							// confirming press STARTED within 8 s of the warning
 							// (Nutzer-Spezifikation 18.11.: schnell hintereinander =
 							// erzwingen; wer wartet, landet wieder bei Warnung oder -
 							// wenn die RAM sich erholt hat - beim normalen Finish).
@@ -311,7 +311,7 @@ doEndMidiLearnPressSession:
 							// not its release time - that was the original dead-code bug.
 							static uint32_t lowRamWarnTick = 0;
 							int32_t sinceWarn = (int32_t)(timeSaveButtonPressed - lowRamWarnTick);
-							bool force = (sinceWarn >= 0) && (sinceWarn < (int32_t)(kSampleRate * 3));
+							bool force = (sinceWarn >= 0) && (sinceWarn < (int32_t)(kSampleRate * 8)); // 3 s war zu knapp (Nutzerentscheid 18.11.)
 							if (crossload::shouldWarnBeforeFinish(intFree)) {
 								if (!force) {
 									lowRamWarnTick = timeSaveButtonPressed;
