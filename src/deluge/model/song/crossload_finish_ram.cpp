@@ -2,8 +2,8 @@
 
 namespace crossload {
 
-bool shouldWarnBeforeFinish(uint32_t intFreeBytes, uint32_t stealableFreeBytes) {
-	return intFreeBytes < kFinishWarnIntFreeBytes && stealableFreeBytes < kFinishWarnStealableFreeBytes;
+bool shouldWarnBeforeFinish(uint32_t intFreeBytes) {
+	return intFreeBytes < kFinishWarnIntFreeBytes;
 }
 
 } // namespace crossload
