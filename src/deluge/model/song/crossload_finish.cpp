@@ -6,6 +6,7 @@
 #include "gui/views/view.h"
 #include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"
+#include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -70,6 +71,19 @@ void deleteLegacyClipsFromArray(ClipArray* clips, Song* song) {
 /// The machine stays in COMPLETING; adoption, flag cleanup and the
 /// transition to NONE belong to the next D4-a step.
 void teardownLegacyTracks(Song* song) {
+
+	// HW-14: drop the Undo log before anything is freed. The Action-Log owns the
+	// model objects it references - upstream never really frees those (see
+	// ConsequenceOutputExistence::revert, which deliberately does NOT delete, and
+	// Song::deleteOrHibernateOutput, which hibernates edited Instruments). Our
+	// deletions below would leave ConsequenceParamChange entries pointing at the
+	// freed ParamCollections of the legacy Outputs (and at the Song's own FX
+	// collections, destructed in adoptGlobalStateAndComplete), and the next UNDO
+	// reverts them through a dead vtable (hardfault).
+	// Must run HERE, i.e. before the deletions: destructing the log deletes the
+	// Clips it logged (ConsequenceClipExistence::prepareForDestruction), so the
+	// log can only go while everything it points at is still alive.
+	actionLogger.deleteAllLogs();
 
 	// 1. Per-type voice kill (D4-TASK 4). V1 guarantees no infinite FX tails.
 	// Kill runs BEFORE detaching: AudioOutput::cutAllSound is guarded by
@@ -241,6 +255,13 @@ void runCrossloadFinish(Song* song) {
 		return;
 	}
 	crossloadRuntime.finishArmed = false;
+
+	// HW-14: no Undo across the transition boundary. During the tail a revert
+	// could re-add a legacy Output (ConsequenceOutputExistence::revert →
+	// addOutput) that the teardown then frees while the log still references it -
+	// the same use-after-free as in teardownLegacyTracks, which clears the log
+	// again for anything recorded during the tail.
+	actionLogger.deleteAllLogs();
 
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, song);
