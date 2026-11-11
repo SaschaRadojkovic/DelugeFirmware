@@ -292,12 +292,10 @@ doEndMidiLearnPressSession:
 							// can't allocate new-head clusters and the tails crackle.
 							// First long-press warns and does NOT arm; holding SAVE
 							// again right after finishes despite the shortage.
-							uint32_t intFree = 0, intLargest = 0, stealFree = 0, stealLargest = 0;
+							uint32_t intFree = 0, intLargest = 0;
 							GeneralMemoryAllocator::get().getFreeSpaceInRegion(MEMORY_REGION_INTERNAL, &intFree,
 							                                                  &intLargest);
-							GeneralMemoryAllocator::get().getFreeSpaceInRegion(MEMORY_REGION_STEALABLE, &stealFree,
-							                                                  &stealLargest);
-							if (crossload::shouldWarnBeforeFinish(intFree, stealFree)) {
+							if (crossload::shouldWarnBeforeFinish(intFree)) {
 								static uint32_t lowRamWarnTick = 0;
 								bool force = (int32_t)(AudioEngine::audioSampleTimer - lowRamWarnTick) < kShortPressTime;
 								if (force) {
@@ -307,8 +305,7 @@ doEndMidiLearnPressSession:
 								}
 								else {
 									lowRamWarnTick = AudioEngine::audioSampleTimer;
-									D_PRINTLN("xla-finish-warn: int_free=%u int_largest=%u stealable_free=%u",
-									          intFree, intLargest, stealFree);
+									D_PRINTLN("xla-finish-warn: int_free=%u int_largest=%u", intFree, intLargest);
 									display->displayPopup(deluge::l10n::get(
 									    deluge::l10n::String::STRING_FOR_TRANSITION_FINISH_LOW_RAM));
 								}
