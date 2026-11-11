@@ -291,7 +291,8 @@ doEndMidiLearnPressSession:
 							// reject - at an internal-RAM wall the finish teardown
 							// can't allocate new heads for the grafted tracks and the
 							// tails crackle. First long-press warns and does NOT arm;
-							// the NEXT long-press finishes despite the shortage.
+							// a second long-press STARTED within 3 s finishes despite
+							// the shortage (Nutzer-Spezifikation 18.11.).
 							// (Device test 2026-11-18, bin 6d439a25-dirty: the old
 							// audioSampleTimer window could never be satisfied - a
 							// press only reaches this branch after >= kShortPressTime
@@ -301,24 +302,34 @@ doEndMidiLearnPressSession:
 							uint32_t intFree = 0, intLargest = 0;
 							GeneralMemoryAllocator::get().getFreeSpaceInRegion(MEMORY_REGION_INTERNAL, &intFree,
 							                                                  &intLargest);
-							static bool lowRamWarnedOnce = false;
+							// "hold SAVE again" confirms the forced finish only if the
+							// confirming press STARTED within 3 s of the warning
+							// (Nutzer-Spezifikation 18.11.: schnell hintereinander =
+							// erzwingen; wer wartet, landet wieder bei Warnung oder -
+							// wenn die RAM sich erholt hat - beim normalen Finish).
+							// Compared against THIS press's start (timeSaveButtonPressed),
+							// not its release time - that was the original dead-code bug.
+							static uint32_t lowRamWarnTick = 0;
+							int32_t sinceWarn = (int32_t)(timeSaveButtonPressed - lowRamWarnTick);
+							bool force = (sinceWarn >= 0) && (sinceWarn < (int32_t)(kSampleRate * 3));
 							if (crossload::shouldWarnBeforeFinish(intFree)) {
-								if (!lowRamWarnedOnce) {
-									lowRamWarnedOnce = true;
+								if (!force) {
+									lowRamWarnTick = timeSaveButtonPressed;
 									D_PRINTLN("xla-finish-warn: int_free=%u int_largest=%u", intFree, intLargest);
 									display->displayPopup(deluge::l10n::get(
 									    deluge::l10n::String::STRING_FOR_TRANSITION_FINISH_LOW_RAM));
 									// Warn only: do not arm the finish on this press.
 									return ActionResult::DEALT_WITH;
 								}
-								// Second long-press: finish despite the shortage.
-								lowRamWarnedOnce = false;
+								// Confirmed second press: finish despite the shortage.
+								lowRamWarnTick = 0;
+								D_PRINTLN("xla-finish-force: int_free=%u int_largest=%u", intFree, intLargest);
 								display->displayPopup(
 								    deluge::l10n::get(deluge::l10n::String::STRING_FOR_TRANSITION_FINISH_LOW_RAM_FORCED));
 							}
 							else {
 								// RAM is sufficient again - start fresh next time.
-								lowRamWarnedOnce = false;
+								lowRamWarnTick = 0;
 							}
 							crossloadRuntime.finishPreserveTempo =
 							    Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC);
