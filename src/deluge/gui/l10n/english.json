@@ -358,6 +358,8 @@
     "STRING_FOR_CROSSLOAD_REJECT_LAYOUT_MISMATCH": "Crossload: different session layout",
     "STRING_FOR_CROSSLOAD_REJECT_SECTIONS": "Crossload: not enough free sections",
     "STRING_FOR_CROSSLOAD_REJECT_RAM": "Crossload: not enough RAM",
+    "STRING_FOR_TRANSITION_FINISH_LOW_RAM": "Finish: low RAM - free tracks, then hold SAVE again",
+    "STRING_FOR_TRANSITION_FINISH_LOW_RAM_FORCED": "Finish anyway at low RAM",
     "STRING_FOR_DIN_PORTS": "DIN ports",
     "STRING_FOR_LOOPBACK": "Loopback",
     "STRING_FOR_UPSTREAM_USB_PORT_3_SYSEX": "upstream USB port 3 (sysex)",

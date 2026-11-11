@@ -54,6 +54,7 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "lib/printf.h"
+#include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_instance.h"
@@ -69,6 +70,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/crossload_finish_ram.h"
 #include "model/song/crossload_lock_policy.h"
 #include "model/song/crossload_runtime.h"
 #include "model/song/song.h"
@@ -285,6 +287,36 @@ doEndMidiLearnPressSession:
 						// finish; the short-press branch above already explains
 						// that saving itself is blocked during the transition.
 						if (crossloadRuntime.machine.state() == CrossloadState::OVERLAP) {
+							// HW-12 (Nutzer-Entscheidung 2026-11-17): warn, never
+							// reject - at an internal-RAM wall the finish teardown
+							// can't allocate new-head clusters and the tails crackle.
+							// First long-press warns and does NOT arm; holding SAVE
+							// again right after finishes despite the shortage.
+							uint32_t intFree = 0, intLargest = 0, stealFree = 0, stealLargest = 0;
+							GeneralMemoryAllocator::get().getFreeSpaceInRegion(MEMORY_REGION_INTERNAL, &intFree,
+							                                                  &intLargest);
+							GeneralMemoryAllocator::get().getFreeSpaceInRegion(MEMORY_REGION_STEALABLE, &stealFree,
+							                                                  &stealLargest);
+							if (crossload::shouldWarnBeforeFinish(intFree, stealFree)) {
+								static uint32_t lowRamWarnTick = 0;
+								bool force = (int32_t)(AudioEngine::audioSampleTimer - lowRamWarnTick) < kShortPressTime;
+								if (force) {
+									display->displayPopup(
+									    deluge::l10n::get(deluge::l10n::String::STRING_FOR_TRANSITION_FINISH_LOW_RAM_FORCED));
+									lowRamWarnTick = 0;
+								}
+								else {
+									lowRamWarnTick = AudioEngine::audioSampleTimer;
+									D_PRINTLN("xla-finish-warn: int_free=%u int_largest=%u stealable_free=%u",
+									          intFree, intLargest, stealFree);
+									display->displayPopup(deluge::l10n::get(
+									    deluge::l10n::String::STRING_FOR_TRANSITION_FINISH_LOW_RAM));
+								}
+								// Warn only: do not arm the finish on this press.
+								if (!force) {
+									return ActionResult::DEALT_WITH;
+								}
+							}
 							crossloadRuntime.finishPreserveTempo =
 							    Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC);
 							session.armCrossloadFinish();
