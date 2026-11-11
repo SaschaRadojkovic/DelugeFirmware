@@ -250,6 +250,11 @@ doEndMidiLearnPressSession:
 		    && !((getRootUI() == &performanceView) && Buttons::isButtonPressed(deluge::hid::button::KEYBOARD))) {
 			// Press down
 			if (on) {
+				// HW-12 Diagnose: Grund, warum ein SAVE-Druck folgenlos blieb
+				if (currentUIMode != UI_MODE_NONE || Buttons::isShiftButtonPressed()) {
+					D_PRINTLN("xla-save-press-ignored: uiMode=%d shift=%d", (int32_t)currentUIMode,
+					          (int32_t)Buttons::isShiftButtonPressed());
+				}
 				if (currentUIMode == UI_MODE_NONE && !Buttons::isShiftButtonPressed()) {
 					currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
 					timeSaveButtonPressed = AudioEngine::audioSampleTimer;
@@ -261,6 +266,7 @@ doEndMidiLearnPressSession:
 			else {
 				if (currentUIMode == UI_MODE_HOLDING_SAVE_BUTTON) {
 					if (inCardRoutine) {
+						D_PRINTLN("xla-save-release-deferred: Release wegen Karten-Routine nachgeschoben");
 						return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
 					}
 
@@ -268,6 +274,8 @@ doEndMidiLearnPressSession:
 
 					if ((int32_t)(AudioEngine::audioSampleTimer - timeSaveButtonPressed) < kShortPressTime) {
 						if (crossloadSaveBlocked(crossloadRuntime.machine.state())) {
+							D_PRINTLN("xla-save-short: gehalten=%d (kShortPressTime=%u)",
+							          (int32_t)(AudioEngine::audioSampleTimer - timeSaveButtonPressed), (uint32_t)kShortPressTime);
 							display->displayPopup(
 							    deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_SAVE_DURING_TRANSITION));
 						}
@@ -315,7 +323,8 @@ doEndMidiLearnPressSession:
 							if (crossload::shouldWarnBeforeFinish(intFree)) {
 								if (!force) {
 									lowRamWarnTick = timeSaveButtonPressed;
-									D_PRINTLN("xla-finish-warn: int_free=%u int_largest=%u", intFree, intLargest);
+									D_PRINTLN("xla-finish-warn: int_free=%u int_largest=%u sinceWarn=%d (kSampleRate*8=%u)", intFree, intLargest,
+									              sinceWarn, (uint32_t)(kSampleRate * 8));
 									// Nutzer-Wunsch 18.11.: freien internen RAM mitzeigen
 									// und das Popup persistent anzeigen (numFlashes=0) -
 									// normale Popups verschwinden nach 800 ms (oled.cpp),
@@ -329,7 +338,7 @@ doEndMidiLearnPressSession:
 								}
 								// Confirmed second press: finish despite the shortage.
 								lowRamWarnTick = 0;
-								D_PRINTLN("xla-finish-force: int_free=%u int_largest=%u", intFree, intLargest);
+								D_PRINTLN("xla-finish-force: int_free=%u int_largest=%u sinceWarn=%d", intFree, intLargest, sinceWarn);
 								char forceMsg[56];
 								snprintf(forceMsg, sizeof(forceMsg), "Finishing despite low RAM: %u KiB", intFree >> 10);
 								display->displayPopup(forceMsg, 0);
