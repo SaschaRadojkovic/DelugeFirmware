@@ -316,16 +316,23 @@ doEndMidiLearnPressSession:
 								if (!force) {
 									lowRamWarnTick = timeSaveButtonPressed;
 									D_PRINTLN("xla-finish-warn: int_free=%u int_largest=%u", intFree, intLargest);
-									display->displayPopup(deluge::l10n::get(
-									    deluge::l10n::String::STRING_FOR_TRANSITION_FINISH_LOW_RAM));
+									// Nutzer-Wunsch 18.11.: freien internen RAM mitzeigen
+									// und das Popup persistent anzeigen (numFlashes=0) -
+									// normale Popups verschwinden nach 800 ms (oled.cpp),
+									// das ist zum Lesen zu schnell.
+									char ramMsg[80];
+									snprintf(ramMsg, sizeof(ramMsg),
+									         "Finish: low RAM %u KiB - free tracks, then hold SAVE again", intFree >> 10);
+									display->displayPopup(ramMsg, 0);
 									// Warn only: do not arm the finish on this press.
 									return ActionResult::DEALT_WITH;
 								}
 								// Confirmed second press: finish despite the shortage.
 								lowRamWarnTick = 0;
 								D_PRINTLN("xla-finish-force: int_free=%u int_largest=%u", intFree, intLargest);
-								display->displayPopup(
-								    deluge::l10n::get(deluge::l10n::String::STRING_FOR_TRANSITION_FINISH_LOW_RAM_FORCED));
+								char forceMsg[56];
+								snprintf(forceMsg, sizeof(forceMsg), "Finishing despite low RAM: %u KiB", intFree >> 10);
+								display->displayPopup(forceMsg, 0);
 							}
 							else {
 								// RAM is sufficient again - start fresh next time.
