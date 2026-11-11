@@ -4,6 +4,7 @@
 #include "dsp/timestretch/time_stretcher.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
+#include "hid/display/oled.h"
 #include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
@@ -71,6 +72,11 @@ void deleteLegacyClipsFromArray(ClipArray* clips, Song* song) {
 /// The machine stays in COMPLETING; adoption, flag cleanup and the
 /// transition to NONE belong to the next D4-a step.
 void teardownLegacyTracks(Song* song) {
+
+	// HW-12: the low-RAM popups are persistent (numFlashes=0, view.cpp) - drop
+	// them when the tail ends, otherwise "Finishing despite low RAM" sits on the
+	// display after the finished finish (Nutzer-Befund 18.11.).
+	deluge::hid::display::OLED::removePopup();
 
 	// HW-14: drop the Undo log before anything is freed. The Action-Log owns the
 	// model objects it references - upstream never really frees those (see
