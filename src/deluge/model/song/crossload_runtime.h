@@ -5,8 +5,8 @@
 
 class Song;
 
-/// Global runtime holder for the one active Transition Load Mode (DJ-mode)
-/// crossload (DESIGN-dj-mode.md 3.3). There is exactly one crossload at a
+/// Global runtime holder for the one active Song Transition Mode
+/// crossload (DESIGN-song-transition-mode.md 3.3). There is exactly one crossload at a
 /// time (V1 rule: one currentSong), and it spans currentSong and
 /// preLoadedSong, so its state lives outside both songs — mirroring the
 /// currentSong/preLoadedSong globals (song.h).

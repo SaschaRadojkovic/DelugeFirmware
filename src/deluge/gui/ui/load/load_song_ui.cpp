@@ -470,7 +470,7 @@ gotErrorAfterCreatingSong:
 
 	if (playbackHandler.isEitherClockActive()) {
 
-		// Transition Load Mode (DESIGN-dj-mode.md 7.1, 7.3): preflight with a
+		// Song Transition Mode (DESIGN-song-transition-mode.md 7.1, 7.3): preflight with a
 		// concrete reason on fallback. The graft branch itself lands with the
 		// graft step; until then the existing hard swap runs either way.
 		if (crossloadTransitionModeEnabled()) {

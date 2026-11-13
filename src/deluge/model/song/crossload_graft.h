@@ -2,7 +2,7 @@
 
 class Song;
 
-/// The production graft (Transition Load Mode, DESIGN-dj-mode.md 4.3 Phase
+/// The production graft (Song Transition Mode, DESIGN-song-transition-mode.md 4.3 Phase
 /// A-C, 7.5): transfers the preloaded song's owning structures into the
 /// current song at a quantization boundary, following the stage order,
 /// invariants and no-fail discipline proven by the host-tested seam

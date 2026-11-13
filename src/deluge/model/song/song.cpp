@@ -2520,7 +2520,7 @@ void Song::renderAudio(std::span<StereoSample> outputBuffer, int32_t* reverbBuff
 			continue;
 		}
 
-		// Crossload (DESIGN-dj-mode.md 3.3): the single policy function
+		// Crossload (DESIGN-song-transition-mode.md 3.3): the single policy function
 		// decides whether this output renders into the mix (audio outputs)
 		// or may emit its arp/tick MIDI (non-audio outputs).
 		CrossloadLockDecision decision =

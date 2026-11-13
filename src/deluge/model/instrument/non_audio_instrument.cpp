@@ -32,7 +32,7 @@
 void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, int32_t* reverbBuffer,
                                       int32_t reverbAmountAdjust, int32_t sideChainHitPending,
                                       bool shouldLimitDelayFeedback, bool isClipActive) {
-	// Crossload (DESIGN-dj-mode.md 3.3): everything this function emits is
+	// Crossload (DESIGN-song-transition-mode.md 3.3): everything this function emits is
 	// non-audio (arp/tick MIDI); the single policy function decides. Held arp
 	// notes of a legacy track are cleaned up by the finish sequence (DESIGN
 	// 3.4: "Legacy-MIDI/Gate sauber stoppen").
@@ -90,7 +90,7 @@ void NonAudioInstrument::sendNote(ModelStackWithThreeMainThings* modelStack, boo
                                   int16_t const* mpeValues, int32_t fromMIDIChannel, uint8_t velocity,
                                   uint32_t sampleSyncLength, int32_t ticksLate, uint32_t samplesLate) {
 
-	// Crossload (DESIGN-dj-mode.md 3.3): block new notes when the policy
+	// Crossload (DESIGN-song-transition-mode.md 3.3): block new notes when the policy
 	// disallows non-audio output; note-offs always pass so nothing hangs
 	// (controlled cleanup is the finish sequence's job, DESIGN 3.4).
 	if (isOn

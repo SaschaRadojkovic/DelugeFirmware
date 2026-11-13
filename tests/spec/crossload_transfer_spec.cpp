@@ -12,7 +12,7 @@
 // Global allocation hooks (global scope, required for operator new
 // overloads): count every heap allocation of this test binary so a test can
 // prove that the no-fail commit performs none after commit start
-// (DESIGN-dj-mode.md 4.3 Phase C, invariant 4.1.7). malloc satisfies the
+// (DESIGN-song-transition-mode.md 4.3 Phase C, invariant 4.1.7). malloc satisfies the
 // alignment requirement of operator new on this platform.
 std::atomic<long> g_heapAllocCount{0};
 
@@ -335,7 +335,7 @@ struct OutputNodeState {
 };
 
 /// Full structural state of one song, for proving an aborted commit leaves
-/// the initial state unchanged (DESIGN-dj-mode.md 8/D2).
+/// the initial state unchanged (DESIGN-song-transition-mode.md 8/D2).
 struct SongState {
 	std::vector<CrossloadClip*> sessionClips;
 	std::vector<CrossloadClip*> arrangementClips;
@@ -370,7 +370,7 @@ OutputNodeState captureNode(CrossloadOutput* output) {
 }
 
 /// Proves that no heap allocation happened in its scope (the no-fail commit
-/// must perform none, DESIGN-dj-mode.md 4.3 Phase C).
+/// must perform none, DESIGN-song-transition-mode.md 4.3 Phase C).
 struct AllocationGuard {
 	long baseline = g_heapAllocCount.load(std::memory_order_relaxed);
 	bool anyAllocation() const { return g_heapAllocCount.load(std::memory_order_relaxed) != baseline; }

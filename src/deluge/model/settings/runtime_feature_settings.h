@@ -71,7 +71,7 @@ enum RuntimeFeatureSettingType : uint32_t {
 	ShowBatteryLevel,
 	RoundedCorners,
 	ShortcutOverlay,
-	TransitionLoadMode,
+	SongTransitionMode,
 	MaxElement // Keep as boundary
 };
 

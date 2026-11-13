@@ -12,7 +12,7 @@ bool CrossloadLockTable::registerTrack(CrossloadTrackKey key, const CrossloadTra
 	    && (locks.launchBlocked || locks.audioMuted || locks.nonAudioMuted)) {
 		// A legacy track runs unchanged; the state-dependent COMPLETING blocks
 		// for legacy tracks are computed in evaluateCrossloadTrack, never
-		// stored (DESIGN-dj-mode.md 3.3, 3.4).
+		// stored (DESIGN-song-transition-mode.md 3.3, 3.4).
 		return false;
 	}
 	for (const CrossloadLockTableEntry& entry : entries) {
@@ -43,7 +43,7 @@ void CrossloadLockTable::clear() {
 }
 
 CrossloadLockDecision evaluateCrossloadTrack(CrossloadState state, const CrossloadTrackLocks* locks) {
-	// Phases without crossload effects (DESIGN-dj-mode.md 3.3, 4.3): NONE is
+	// Phases without crossload effects (DESIGN-song-transition-mode.md 3.3, 4.3): NONE is
 	// normal operation; PREPARING has not mutated anything yet; FAILED had no
 	// mutation at all (hard swap stays available). A missing entry cannot be
 	// a wiring gap here, so unregistered tracks behave normally.
@@ -53,7 +53,7 @@ CrossloadLockDecision evaluateCrossloadTrack(CrossloadState state, const Crosslo
 	}
 
 	// Unregistered track inside an active crossload: fail-safe, fully blocked
-	// (DESIGN-dj-mode.md 4.4) — a wiring gap must never make an unknown track
+	// (DESIGN-song-transition-mode.md 4.4) — a wiring gap must never make an unknown track
 	// audible.
 	if (locks == nullptr) {
 		return {/*launchAllowed*/ false, /*renderToMix*/ false, /*nonAudioOutAllowed*/ false};
@@ -72,7 +72,7 @@ CrossloadLockDecision evaluateCrossloadTrack(CrossloadState state, const Crosslo
 	}
 
 	// COMPLETING: the finish sequence runs at a quantization boundary
-	// (DESIGN-dj-mode.md 3.4). No launches for any track.
+	// (DESIGN-song-transition-mode.md 3.4). No launches for any track.
 	//
 	// Activated new tracks keep playing with their live state (D0 decision 1:
 	// activated tracks keep their state, no reset). Legacy tracks may ring
@@ -93,14 +93,14 @@ CrossloadLockDecision evaluateCrossloadTrack(CrossloadState state, const Crosslo
 
 bool activateCrossloadTrack(CrossloadState state, CrossloadTrackLocks& locks) {
 	if (state != CrossloadState::OVERLAP) {
-		// V1 activates tracks only during OVERLAP (DESIGN-dj-mode.md 3.4).
+		// V1 activates tracks only during OVERLAP (DESIGN-song-transition-mode.md 3.4).
 		return false;
 	}
 	if (locks.isLegacyCrossload) {
 		// A legacy track is already live; there is nothing to activate.
 		return false;
 	}
-	// Atomic no-fail lift: plain bit writes (DESIGN-dj-mode.md 3.3).
+	// Atomic no-fail lift: plain bit writes (DESIGN-song-transition-mode.md 3.3).
 	locks.launchBlocked = false;
 	locks.audioMuted = false;
 	locks.nonAudioMuted = false;

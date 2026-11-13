@@ -379,7 +379,7 @@ void SoundInstrument::sendNote(ModelStackWithThreeMainThings* modelStack, bool i
 		return;
 	}
 
-	// Crossload (DESIGN-dj-mode.md 3.3): a fully locked new track must not
+	// Crossload (DESIGN-song-transition-mode.md 3.3): a fully locked new track must not
 	// even start voices (they would be silent but would advance envelopes);
 	// in COMPLETING legacy tracks get no new events. Note-offs always pass.
 	// Key identity: the Output* subobject, NOT this (SoundInstrument has a
