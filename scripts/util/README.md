@@ -4,13 +4,13 @@ This path is for standalone scripts that run without DBT or that DBT needs to in
 
 ## song_sorter.py
 
-Sorts Deluge songs into DJ-mode compatibility circles (`KREIS-1/2/3`) based on
+Sorts Deluge songs into Song Transition Mode compatibility circles (`KREIS-1/2/3`) based on
 the `inputTickMagnitude` tag in each song XML. Real firmware files write it
 as an attribute on the `<song>` opening tag — `inputTickMagnitude="N"`
 (`song.cpp` `writeAttribute`, one attribute per line); the standalone forms
 `<inputTickMagnitude value="N"/>` and `<inputTickMagnitude>N</inputTickMagnitude>`
 are also accepted. Crossload
-(DJ mode) only works between songs that share the same tick magnitude; a
+(Song Transition Mode) only works between songs that share the same tick magnitude; a
 missing tag means the firmware default magnitude 2. Other magnitudes
 ("exotics") and `__`-prefixed system files are listed but never moved.
 Genre subfolders are kept under `KREIS-x/`, so a move looks like
@@ -39,9 +39,9 @@ Double-click wrappers (launch the GUI, no terminal needed):
 
 | OS      | File              |
 |---------|-------------------|
-| macOS   | `dj-songs.command` |
-| Windows | `dj-songs.bat`     |
-| Linux   | `dj-songs.sh`      |
+| macOS   | `song-transition-songs.command` |
+| Windows | `song-transition-songs.bat`     |
+| Linux   | `song-transition-songs.sh`      |
 
 CLI on any OS (Python script itself is cross-platform):
 
@@ -54,7 +54,7 @@ Tests: `python3 test_song_sorter.py` (plain stdlib + pytest, temp-dir based).
 ## song_magnitude_convert.py — tick magnitude converter
 
 Rewrites every song XML from its `inputTickMagnitude` to a target magnitude
-(default 3) so the whole library is in one DJ-mode circle. Files are treated as
+(default 3) so the whole library is in one Song Transition Mode circle. Files are treated as
 text (no XML parser: 284 of 1540 library files are not well formed), only the
 tick-carrying attributes/hex blobs change, everything else stays byte-exact.
 
@@ -66,7 +66,7 @@ irregular rhythm. The card was restored from the untouched backup
 this tool's own invariants only proves self-consistency, not that the format
 model is complete. Keep the tool and its documented format facts; do not
 convert the production library again until the tick/sync semantics are proven on
-a single song on the device. DJ-mode V1 stays with same-magnitude folders
+a single song on the device. Song Transition Mode V1 stays with same-magnitude folders
 (KREIS circles, `song_sorter.py`).
 
 ```bash

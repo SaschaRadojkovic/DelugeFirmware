@@ -1,11 +1,11 @@
-# DJ Mode (Transition Load) — Funktionsweise & Known Issues
+# Song Transition Mode (Transition Load) — Funktionsweise & Known Issues
 
 Dieses Feature-Repo baut auf der Deluge Community Firmware auf und ergänzt
-einen **DJ Mode**: Während der aktuelle Song läuft, wird der nächste Song
+einen **Song Transition Mode**: Während der aktuelle Song läuft, wird der nächste Song
 geladen und „ingrafted" — der DJ kann den nächsten Track starten, ohne dass
 das Set kurz innehält (kein kompletter Song-Swap mit Stille).
 
-Technische Grundlage: `DESIGN-dj-mode.md` (Semantik & Invarianten).
+Technische Grundlage: `DESIGN-song-transition-mode.md` (Semantik & Invarianten).
 
 ## Wie es funktioniert
 
@@ -68,7 +68,7 @@ Hard-Swap.
 **Tool:** `scripts/util/song_sorter.py` scannt die `SONGS/`-Verzeichnisse
 einer Deluge-Karte und sortiert/listet die Songs in die KREIS-Ordner
 (Dry-run-Standard, `--move` zum Ausführen; Doppelklick-Wrapper pro OS:
-`dj-songs.command` / `dj-songs.bat` / `dj-songs.sh`). Details:
+`song-transition-songs.command` / `song-transition-songs.bat` / `song-transition-songs.sh`). Details:
 `scripts/util/README.md`.
 
 ## Known Issues
@@ -144,7 +144,7 @@ Verankerung an den aktuellen Session-Takt. **Status: Fix im Branch** (`47bc689b`
 
 ## Referenzen
 
-- `DESIGN-dj-mode.md` — vollständige Design-Semantik, Invarianten, Phasen
+- `DESIGN-song-transition-mode.md` — vollständige Design-Semantik, Invarianten, Phasen
 - `HANDOFF.md` — Projektstand, offene Aufgaben, Known-Issue-Historie (HW-3, HW-6, HW-8, HW-9, HW-10, HW-11)
 - `KNOWLEDGE.md` — Build-/Testbefehle, Geräte-Rezepte (Flash, SysEx-Log), Songformat-Fakten, HW-Befund-Tabelle
 - `firmware_artifacts/magnitude-kreise-2026-10-07.md` — Scan der Song-Bibliothek

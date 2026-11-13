@@ -1,5 +1,5 @@
 #!/bin/bash
-# dj-songs.command — macOS double-click wrapper around song_sorter.py.
+# song-transition-songs.command — macOS double-click wrapper around song_sorter.py.
 # macOS-only convenience: opens the tkinter GUI (pick folder, scan,
 # sort). CLI fallback (any OS):
 #   python3 song_sorter.py <SONGS-dir> [--move]

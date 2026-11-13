@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
-# Deluge song sorter: group songs into DJ-mode compatibility circles.
-# Crossload (DJ mode) only works between songs sharing the same tick
+# Deluge song sorter: group songs into Song Transition Mode compatibility circles.
+# Crossload (Song Transition Mode) only works between songs sharing the same tick
 # magnitude, read from the inputTickMagnitude tag in each song XML.
 # Real firmware files (song.cpp writeAttribute) carry it as an attribute
 # on the <song> opening tag: inputTickMagnitude="N".
@@ -174,7 +174,7 @@ def run_gui():
     from tkinter import filedialog, messagebox, scrolledtext
 
     win = tk.Tk()
-    win.title("Deluge Song-Sorter - DJ-Mode-Kreise")
+    win.title("Deluge Song-Sorter - Song Transition Mode-Kreise")
     win.geometry("840x560")
 
     path_var = tk.StringVar(value=str(default_root()))
