@@ -1,4 +1,4 @@
-# Transition Load Mode (DJ-Mode) — technisch belastbarer Umsetzungsplan
+# Song Transition Mode — technisch belastbarer Umsetzungsplan
 
 **Ziel:** Während einer Live-Performance wird ein neues Projekt vorbereitet,
 ohne die noch laufenden Tracks des alten Projekts sofort abzuschneiden. Das neue
@@ -667,7 +667,7 @@ Deluge.
 5. Unterschiedliche Tick-Magnitude führt in V1 zum Fallback.
 6. Speichern während Overlap ist gesperrt.
 7. Vor Mutation erfolgt ein vollständiger Preflight; der Commit ist no-fail.
-8. DJ-Mode wird vor USB-Audio empfohlen.
+8. Song Transition Mode wird vor USB-Audio empfohlen.
 9. Explizit während Overlap aktivierte neue Tracks behalten beim Finish ihren
    aktuellen Live-/Aktivierungszustand; kein Reset auf den gespeicherten
    Zustand.

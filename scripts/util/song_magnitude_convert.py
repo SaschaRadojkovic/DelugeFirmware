@@ -2,7 +2,7 @@
 
 # Deluge song magnitude converter: rewrite whole song libraries from their
 # current tick magnitude (inputTickMagnitude) to a target magnitude
-# (default 3) so that crossload / DJ mode works across the whole library.
+# (default 3) so that crossload / Song Transition Mode works across the whole library.
 #
 # HARD FORMAT RULES (verified against firmware sources and the real library):
 # - Song XMLs are NOT reliably well-formed (284 of 1540 files fail expat, 270 of
