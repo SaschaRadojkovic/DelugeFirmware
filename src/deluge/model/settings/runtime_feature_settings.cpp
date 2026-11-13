@@ -218,10 +218,10 @@ void RuntimeFeatureSettings::init() {
 	     static_cast<uint32_t>(RuntimeFeatureStateShortcutOverlay::MenuAndClip)},
 	};
 
-	// Transition Load Mode (DJ-mode, DESIGN-dj-mode.md 7.1): opt-in, off by
+	// Song Transition Mode (DESIGN-song-transition-mode.md 7.1): opt-in, off by
 	// default.
-	SetupOnOffSetting(settings[RuntimeFeatureSettingType::TransitionLoadMode],
-	                  STRING_FOR_COMMUNITY_FEATURE_TRANSITION_LOAD_MODE, "transitionLoadMode",
+	SetupOnOffSetting(settings[RuntimeFeatureSettingType::SongTransitionMode],
+	                  STRING_FOR_COMMUNITY_FEATURE_SONG_TRANSITION_MODE, "songTransitionMode",
 	                  RuntimeFeatureStateToggle::Off);
 }
 

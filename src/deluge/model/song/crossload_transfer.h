@@ -4,19 +4,19 @@
 #include <cstddef>
 #include <vector>
 
-/// Narrow ownership transfer seam for Transition Load Mode (DJ-mode)
-/// (DESIGN-dj-mode.md 8/D2).
+/// Narrow ownership transfer seam for Song Transition Mode
+/// (DESIGN-song-transition-mode.md 8/D2).
 ///
 /// The production `Song` is not built by the host test tree
-/// (DESIGN-dj-mode.md 9), so this seam defines minimal node types that mirror
+/// (DESIGN-song-transition-mode.md 9), so this seam defines minimal node types that mirror
 /// the ownership shape of the production Song structures exactly; each type
 /// documents the production type it mirrors. The explicit detach/adopt
-/// operations (DESIGN-dj-mode.md 4.2) and the ownership invariants (4.1) are
+/// operations (DESIGN-song-transition-mode.md 4.2) and the ownership invariants (4.1) are
 /// implemented against these mirrors and host-testable. The production
 /// wiring that drives the real Song structures through this seam is a later
-/// milestone (D3) and is documented in DESIGN-dj-mode.md 4.5.
+/// milestone (D3) and is documented in DESIGN-song-transition-mode.md 4.5.
 ///
-/// Phase model (DESIGN-dj-mode.md 4.3):
+/// Phase model (DESIGN-song-transition-mode.md 4.3):
 ///  - prepare (Phase A): every snapshot and every target/rollback capacity is
 ///    reserved before any mutation;
 ///  - commit (Phase C): no-fail; it performs no heap allocation, only writes
@@ -41,7 +41,7 @@ struct CrossloadClip {
 ///
 /// Trivially copyable: the rollback restores the instance vector with
 /// `resize` within the pre-reserved capacity plus element-wise writes (no
-/// vector copy/move assignment, no heap allocation — DESIGN-dj-mode.md 4.3
+/// vector copy/move assignment, no heap allocation — DESIGN-song-transition-mode.md 4.3
 /// Phase C; the capacity is guaranteed in prepare).
 struct CrossloadClipInstance {
 	/// The clip this instance plays; must live in the same song (4.1.3).
@@ -129,7 +129,7 @@ struct CrossloadBackedUpParamManager {
 	/// (src/deluge/model/global_effectable/global_effectable.h:27), not
 	/// necessarily an output. Opaque in this seam; its liveness is not
 	/// checkable here and must be re-validated by the D3 wiring
-	/// (DESIGN-dj-mode.md 4.5, offene Punkte).
+	/// (DESIGN-song-transition-mode.md 4.5, offene Punkte).
 	void* modControllable = nullptr;
 	/// Key reference, unowned. The clip this backup belongs to; nullable;
 	/// must live in the same song (4.1.4).
@@ -174,7 +174,7 @@ struct CrossloadSongOwnership {
 	std::vector<CrossloadBackedUpParamManager> backedUpParamManagers;
 };
 
-/// One ownership invariant violation (DESIGN-dj-mode.md 4.1).
+/// One ownership invariant violation (DESIGN-song-transition-mode.md 4.1).
 /// checkCrossloadOwnership reports the first violation in the fixed order
 /// documented there.
 enum class CrossloadOwnershipViolation {
@@ -210,7 +210,7 @@ enum class CrossloadOwnershipViolation {
 	SOURCE_NOT_DETACHED,
 };
 
-/// Clip/output counters around a transfer (DESIGN-dj-mode.md 4.3 Phase D).
+/// Clip/output counters around a transfer (DESIGN-song-transition-mode.md 4.3 Phase D).
 struct CrossloadTransferCounts {
 	int sessionClips = 0;
 	int arrangementClips = 0;
@@ -242,13 +242,13 @@ struct CrossloadTransferResult {
 };
 
 /// Failure-injection context proving that an aborted commit leaves the
-/// initial state unchanged (DESIGN-dj-mode.md 8/D2, 4.4).
+/// initial state unchanged (DESIGN-song-transition-mode.md 8/D2, 4.4).
 struct CrossloadTransferContext {
 	/// The stage that should abort mid-way and roll back; -1 disables injection.
 	int failAtStage = -1;
 };
 
-/// Test hook for the debug invariant trip (DESIGN-dj-mode.md 4.3 Phase D).
+/// Test hook for the debug invariant trip (DESIGN-song-transition-mode.md 4.3 Phase D).
 /// Point this at a nofail handler in production, at a counter in host tests.
 using CrossloadInvariantTripHandler = void (*)(CrossloadOwnershipViolation violation);
 extern CrossloadInvariantTripHandler crossloadInvariantTripHandler;
@@ -268,7 +268,7 @@ public:
 	const T& at(std::size_t index) const { return elements[index]; }
 	void append(const T& value) {
 		// Dropping silently would break the "no lost clip/output" invariant;
-		// debug builds must trip instead (DESIGN-dj-mode.md 4.4).
+		// debug builds must trip instead (DESIGN-song-transition-mode.md 4.4).
 		assert(numElements < elements.size());
 		if (numElements < elements.size()) {
 			elements[numElements++] = value;
@@ -284,7 +284,7 @@ private:
 };
 
 /// A prepared transfer transaction over ALL owning structures of the source
-/// song (DESIGN-dj-mode.md 4.3 Phase A). prepare reserves every snapshot and
+/// song (DESIGN-song-transition-mode.md 4.3 Phase A). prepare reserves every snapshot and
 /// every target/rollback capacity; commit then applies the transfer without
 /// any heap allocation and rolls back every already-applied stage on an
 /// abort, leaving both songs exactly as they were.
@@ -366,7 +366,7 @@ struct CrossloadTransferPreparation {
 /// Count the owning objects of one song (read-only).
 CrossloadTransferCounts countCrossloadOwnership(const CrossloadSongOwnership& song);
 
-/// Check all ownership invariants (DESIGN-dj-mode.md 4.1) in a fixed order
+/// Check all ownership invariants (DESIGN-song-transition-mode.md 4.1) in a fixed order
 /// and return the first violation found. Read-only and allocation-free, so it
 /// can run inside the no-fail commit (Phase D).
 ///
@@ -396,7 +396,7 @@ CrossloadOwnershipViolation checkCrossloadOwnership(const CrossloadSongOwnership
 
 /// Check and trip the debug invariant handler on a violation.
 /// Release builds (NDEBUG) never trip; they rely on the operations having
-/// been fully pre-validated (DESIGN-dj-mode.md 4.4).
+/// been fully pre-validated (DESIGN-song-transition-mode.md 4.4).
 void validateCrossloadOwnership(const CrossloadSongOwnership& source,
                                 const CrossloadSongOwnership& target,
                                 bool sourceMustBeDetached);
@@ -408,7 +408,7 @@ void tripCrossloadInvariant(CrossloadOwnershipViolation violation);
 /// every snapshot and every target/rollback capacity is reserved here, before
 /// any mutation. All allocations of the transfer happen in this call.
 ///
-/// Rejected before any reservation or mutation (DESIGN-dj-mode.md 4.3 Phase
+/// Rejected before any reservation or mutation (DESIGN-song-transition-mode.md 4.3 Phase
 /// A, 4.4) when the target song already has a hibernating MIDI instrument and
 /// the source has one too (TARGET_MIDI_SLOT_OCCUPIED): the single slot cannot
 /// hold both, and the commit must not drop the target's node.

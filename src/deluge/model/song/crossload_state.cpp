@@ -16,7 +16,7 @@ bool CrossloadStateMachine::transition(CrossloadState target) {
 			legal = target == CrossloadState::NONE;
 			break;
 		case CrossloadState::FAILED:
-			// FAILED is terminal: no transition out of it (DESIGN-dj-mode.md 3.3).
+			// FAILED is terminal: no transition out of it (DESIGN-song-transition-mode.md 3.3).
 			break;
 	}
 	if (legal) {

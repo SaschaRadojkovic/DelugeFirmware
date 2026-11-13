@@ -3,10 +3,10 @@
 #include <ostream>
 #include <vector>
 
-/// Read-only snapshot of the facts the Transition Load Mode (DJ-mode) preflight
-/// (DESIGN-dj-mode.md 4.3 Phase A) needs from one song.
+/// Read-only snapshot of the facts the Song Transition Mode preflight
+/// (DESIGN-song-transition-mode.md 4.3 Phase A) needs from one song.
 /// It deliberately contains no production Song types so the plan stays
-/// host-testable (DESIGN-dj-mode.md 8/D1); the production wiring that fills
+/// host-testable (DESIGN-song-transition-mode.md 8/D1); the production wiring that fills
 /// these descriptors from a real Song is a later milestone.
 
 /// UI- and Song-independent session layout kind, mirroring the production
@@ -27,7 +27,7 @@ struct CrossloadSongDescriptor {
 	bool recordingActive = false;
 	/// An overdub is currently running in this song.
 	bool overdubActive = false;
-	/// The song's insideWorldTickMagnitude (DESIGN-dj-mode.md 3.2).
+	/// The song's insideWorldTickMagnitude (DESIGN-song-transition-mode.md 3.2).
 	int insideWorldTickMagnitude = 0;
 	/// The song's session layout kind (Rows vs Grid).
 	CrossloadSessionLayout sessionLayout = CrossloadSessionLayout::GRID;
@@ -42,14 +42,14 @@ struct CrossloadSongDescriptor {
 	/// Largest contiguous free RAM block in bytes.
 	/// Only read from the current (old) song's descriptor.
 	int freeLargestBlockBytes = 0;
-	/// RAM reserve the graft requires in bytes (DESIGN-dj-mode.md 5).
+	/// RAM reserve the graft requires in bytes (DESIGN-song-transition-mode.md 5).
 	/// Only read from the preloaded (new) song's descriptor.
 	int requiredReserveBytes = 0;
 };
 
 /// One deterministic preflight rejection reason.
 /// Every reason is individually named and host-testable
-/// (DESIGN-dj-mode.md 8/D1 exit criterion).
+/// (DESIGN-song-transition-mode.md 8/D1 exit criterion).
 enum class CrossloadRejectReason {
 	/// The current song is not in session mode; V1 supports session playback only.
 	NOT_SESSION_MODE,
@@ -83,11 +83,11 @@ struct CrossloadSectionMapping {
 	}
 };
 
-/// Result of the read-only crossload preflight (DESIGN-dj-mode.md 4.3 Phase A).
+/// Result of the read-only crossload preflight (DESIGN-song-transition-mode.md 4.3 Phase A).
 /// Building a plan never mutates its inputs. No allocation happens while any
 /// check can still reject; only after every check passed does the plan
 /// allocate its temporary sorted working copies and the section mapping
-/// table, all inside the preflight (DESIGN-dj-mode.md 4.3 Phase A).
+/// table, all inside the preflight (DESIGN-song-transition-mode.md 4.3 Phase A).
 struct CrossloadPlan {
 	/// true if the graft may proceed; false if rejected with exactly one reason.
 	bool accepted = false;
@@ -103,7 +103,7 @@ struct CrossloadPlan {
  * Pure function: no side effects, no mutation of the inputs, no
  * hardware/UI dependency. All allocations (the temporary sorted working
  * copies and the section mapping table) happen only after every check
- * passed, inside the preflight (DESIGN-dj-mode.md 4.3 Phase A).
+ * passed, inside the preflight (DESIGN-song-transition-mode.md 4.3 Phase A).
  *
  * Check order; the first failing check decides the single reject reason:
  *  1. currentSong is in session mode (V1: session playback only)

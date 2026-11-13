@@ -9,12 +9,12 @@
 #include <vector>
 
 /// Conservative V1 reserve the graft keeps free before Phase B
-/// (DESIGN-dj-mode.md 5: "konservative Mindestreserve vor Phase B"). A
+/// (DESIGN-song-transition-mode.md 5: "konservative Mindestreserve vor Phase B"). A
 /// constant until hardware tests tune it (D4 telemetry).
 static constexpr uint32_t kCrossloadMinReserveBytes = 262144;
 
 bool crossloadTransitionModeEnabled() {
-	return runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::TransitionLoadMode);
+	return runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::SongTransitionMode);
 }
 
 static void fillCommonDescriptorFields(Song* song, CrossloadSongDescriptor& descriptor) {

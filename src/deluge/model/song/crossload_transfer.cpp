@@ -78,7 +78,7 @@ void adoptOutputNode(CrossloadOutput* output, const CrossloadSongOwnership& targ
 /// `CrossloadClipInstance` is trivially copyable, so `resize` to a size at
 /// or below the capacity never allocates (the capacity was guaranteed in
 /// prepare), and the elements are written back one by one. No vector
-/// copy/move assignment (DESIGN-dj-mode.md 4.3 Phase C).
+/// copy/move assignment (DESIGN-song-transition-mode.md 4.3 Phase C).
 void restoreClipInstances(std::vector<CrossloadClipInstance>& live,
                           const std::vector<CrossloadClipInstance>& prepared) {
 	live.resize(prepared.size());
@@ -153,7 +153,7 @@ void prepareOutputListStage(CrossloadOutput* sourceHead, CrossloadOutput* target
 		// Guarantee the rollback capacity for the prepared instance size
 		// (reserve at or below the current capacity is a guaranteed no-op,
 		// so this documents the allocation-free rollback without
-		// allocating here; DESIGN-dj-mode.md 4.3 Phase C).
+		// allocating here; DESIGN-song-transition-mode.md 4.3 Phase C).
 		output->clipInstances.reserve(output->clipInstances.size());
 		nodeStates->append({output, output->next, output->activeClip, output->inValidState, output->container,
 		                   output->clipInstances});
@@ -631,7 +631,7 @@ CrossloadTransferResult commitCrossloadTransfer(CrossloadTransferTransaction& tr
 		applyStage(transaction, source, target, stage, commitCount);
 		if (abort) {
 			// Roll back every already-applied stage, in reverse order, so both
-			// songs are left exactly as they were (DESIGN-dj-mode.md 8/D2, 4.4).
+			// songs are left exactly as they were (DESIGN-song-transition-mode.md 8/D2, 4.4).
 			for (int rolledBack = stage; rolledBack >= 0; --rolledBack) {
 				restoreStage(transaction, source, target, rolledBack,
 				            rolledBack == stage ? commitCount : fullStageCount(transaction, rolledBack));

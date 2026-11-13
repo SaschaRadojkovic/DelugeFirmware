@@ -43,7 +43,7 @@ std::vector<int> uniqueSortedCopy(const std::vector<int>& ids) {
 
 CrossloadPlan buildCrossloadPlan(const CrossloadSongDescriptor& currentSong,
                                  const CrossloadSongDescriptor& preloadedSong) {
-	// 1. V1 supports session playback only (DESIGN-dj-mode.md 3.2).
+	// 1. V1 supports session playback only (DESIGN-song-transition-mode.md 3.2).
 	if (!currentSong.sessionMode) {
 		return rejected(CrossloadRejectReason::NOT_SESSION_MODE);
 	}
@@ -75,7 +75,7 @@ CrossloadPlan buildCrossloadPlan(const CrossloadSongDescriptor& currentSong,
 	}
 
 	// Every check passed: from here on only the mapping table and its
-	// temporary sorted working copies may allocate (DESIGN-dj-mode.md 4.3 Phase A).
+	// temporary sorted working copies may allocate (DESIGN-song-transition-mode.md 4.3 Phase A).
 	const std::vector<int> sourceIds = uniqueSortedCopy(preloadedSong.occupiedSectionIds);
 	const std::vector<int> targetIds = uniqueSortedCopy(currentSong.freeSectionIds);
 

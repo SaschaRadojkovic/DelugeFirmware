@@ -17,7 +17,7 @@
 namespace {
 
 /// Phase A product: everything Phase C needs, reserved and validated
-/// (DESIGN-dj-mode.md 4.3). No mutation has happened when `ok` is false.
+/// (DESIGN-song-transition-mode.md 4.3). No mutation has happened when `ok` is false.
 struct CrossloadGraftPreparation {
 	bool ok = false;
 	Output* currentOutputTail = nullptr;
@@ -206,7 +206,7 @@ void commitCrossloadGraft(Song* current, Song* source, const CrossloadPlan& plan
 			output->setActiveClip(nullptr, PgmChangeSend::NEVER);
 		}
 
-		// HW-9 + HW-10 (DJ-Mode): a transferred track carries its saved
+		// HW-9 + HW-10 (Transition Mode): a transferred track carries its saved
 		// session-mode flags from the source song - activeIfNoSolo, and for
 		// files saved while soloing also soloingInSessionMode. Those flags say
 		// "playing" while the lock policy keeps the track silent, so the grid

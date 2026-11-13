@@ -4,8 +4,8 @@
 
 class Song;
 
-/// Production preflight wiring for Transition Load Mode (DJ-mode)
-/// (DESIGN-dj-mode.md 4.3 Phase A, 7.1, 7.3): fills the host-testable
+/// Production preflight wiring for Song Transition Mode
+/// (DESIGN-song-transition-mode.md 4.3 Phase A, 7.1, 7.3): fills the host-testable
 /// descriptors from the real Songs and runs the host-tested plan. This file
 /// is firmware-only wiring; the production Song is not built by the host
 /// test tree (DESIGN 9), so it carries no specs of its own — its logic lives
@@ -33,6 +33,6 @@ class Song;
 CrossloadPlan runCrossloadPreflight(Song* currentSong, Song* preLoadedSong, bool sessionPlaybackActive,
                                     bool arrangementPlaybackActive);
 
-/// The opt-in setting gate (DESIGN-dj-mode.md 7.1): true when the user
-/// enabled the Transition Load Mode community feature.
+/// The opt-in setting gate (DESIGN-song-transition-mode.md 7.1): true when the user
+/// enabled the Song Transition Mode community feature.
 bool crossloadTransitionModeEnabled();
