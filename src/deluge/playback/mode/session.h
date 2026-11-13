@@ -61,7 +61,7 @@ public:
 	                                     uint32_t* quantization, uint32_t longestStartingClipLength,
 	                                     bool allowSubdividedQuantization);
 	bool armForSongSwap();
-	/// D4 finish (DESIGN-dj-mode.md 3.4): arm the explicit transition finish
+	/// D4 finish (DESIGN-song-transition-mode.md 3.4): arm the explicit transition finish
 	/// at the next 1-bar quantization boundary. Returns false when it cannot
 	/// be armed (playback inactive — no boundary would ever arrive); true
 	/// means considerLaunchEvent() will run the finish at the boundary.

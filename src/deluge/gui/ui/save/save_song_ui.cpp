@@ -56,7 +56,7 @@ SaveSongUI::SaveSongUI() {
 
 bool SaveSongUI::opened() {
 	// Hard gate next to the entry-point guard in view.cpp: saving during a
-	// transition is locked (DESIGN-dj-mode.md V1 rules), and this also covers
+	// transition is locked (DESIGN-song-transition-mode.md V1 rules), and this also covers
 	// any future entry point that opens this UI directly.
 	if (crossloadSaveBlocked(crossloadRuntime.machine.state())) {
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_SAVE_DURING_TRANSITION));
@@ -136,7 +136,7 @@ bool SaveSongUI::performSave(bool mayOverwrite) {
 	}
 
 	// Mirrors the entry-point guards: a crossload could have started while
-	// this browser was already open (DESIGN-dj-mode.md V1 rules).
+	// this browser was already open (DESIGN-song-transition-mode.md V1 rules).
 	if (crossloadSaveBlocked(crossloadRuntime.machine.state())) {
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_SAVE_DURING_TRANSITION));
 		return false;

@@ -73,7 +73,7 @@ enum RuntimeFeatureSettingType : uint32_t {
 	RoundedCorners,
 	ShortcutOverlay,
 	ArpFreeze, // NOLINT(readability-identifier-naming): named like the other settings
-	TransitionLoadMode,
+	SongTransitionMode,
 	MaxElement // Keep as boundary
 };
 

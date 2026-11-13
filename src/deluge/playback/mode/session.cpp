@@ -338,7 +338,7 @@ void Session::doLaunch(bool isFillLaunch) {
 
 			Output* output = clip->output;
 
-			// Crossload safety net (DESIGN-dj-mode.md 3.3): the single policy
+			// Crossload safety net (DESIGN-song-transition-mode.md 3.3): the single policy
 			// function decides; a track not allowed to launch is disarmed and
 			// skipped. Unreachable normally (arming is gated in
 			// toggleClipStatus), so this fails closed.
@@ -1040,14 +1040,14 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 		return;
 	}
 
-	// Crossload (DESIGN-dj-mode.md 3.3): the single policy function decides
+	// Crossload (DESIGN-song-transition-mode.md 3.3): the single policy function decides
 	// whether this press may start the clip. A locked new track in OVERLAP is
 	// activated by this press — the locks are lifted atomically, then the
 	// normal launch path below runs. Otherwise the start attempt is refused
 	// (no popup for legacy tracks: the finish sequence merely launch-blocks
 	// them; silent for unregistered outputs: fail-safe per 4.4). Disarming a
 	// playing/armed clip is never blocked.
-	// HW-11 (DJ-Mode): set when this very press activated a locked new track.
+	// HW-11 (Transition Mode): set when this very press activated a locked new track.
 	bool crossloadJustActivated = false;
 	if (!clip->activeIfNoSolo && clip->armState == ArmState::OFF) {
 		CrossloadTrackLocks* locks = crossloadRuntime.lockTable.lookup(clip->output);
@@ -1212,7 +1212,7 @@ void Session::toggleClipStatus(Clip* clip, int32_t* clipIndex, bool doInstant, i
 		}
 	}
 
-	// HW-11 (DJ-Mode): an "instant" (shift) start of a track that was still
+	// HW-11 (Transition Mode): an "instant" (shift) start of a track that was still
 	// locked in the transition comes in off the session grid — the clip was
 	// grafted in mid-session and never went through a launch, so its phase is
 	// whatever the upstream late-start arithmetic produced for it. Anchor it to
@@ -1369,7 +1369,7 @@ void Session::armSectionWhenNeitherClockActive(ModelStack* modelStack, int32_t s
 		Clip* clip = modelStack->song->sessionClips.getClipAtIndex(c);
 
 		if (clip->section == section && clip->launchStyle != LaunchStyle::FILL && !clip->activeIfNoSolo) {
-			// Crossload (DESIGN-dj-mode.md 3.3): locked new tracks must not
+			// Crossload (DESIGN-song-transition-mode.md 3.3): locked new tracks must not
 			// start here; the single policy function decides (fail-safe for
 			// unregistered outputs). Unlike a clip press this is no activation
 			// path: it just skips.
@@ -1493,7 +1493,7 @@ void Session::armClipsWithNothingToSyncTo(uint8_t section, Clip* clip) {
 	// Restart playback.
 	// If just one Clip...
 	if (clip) {
-		// Crossload (DESIGN-dj-mode.md 3.3): locked new tracks must not start
+		// Crossload (DESIGN-song-transition-mode.md 3.3): locked new tracks must not start
 		// here; the single policy function decides. No activation path — it
 		// just skips.
 		if (evaluateCrossloadTrack(crossloadRuntime.machine.state(),
@@ -1508,7 +1508,7 @@ void Session::armClipsWithNothingToSyncTo(uint8_t section, Clip* clip) {
 		for (int c = 0; c < currentSong->sessionClips.getNumElements(); c++) {
 			Clip* thisClip = currentSong->sessionClips.getClipAtIndex(c);
 			if (thisClip->section == section && thisClip->launchStyle != LaunchStyle::FILL) {
-				// Crossload (DESIGN-dj-mode.md 3.3): see above.
+				// Crossload (DESIGN-song-transition-mode.md 3.3): see above.
 				if (!evaluateCrossloadTrack(crossloadRuntime.machine.state(),
 				                            crossloadRuntime.lockTable.lookup(thisClip->output))
 				         .launchAllowed) {
@@ -1716,7 +1716,7 @@ bool Session::armForSongSwap() {
 	return true;
 }
 
-// D4 finish (DESIGN-dj-mode.md 3.4): the explicit transition finish is armed
+// D4 finish (DESIGN-song-transition-mode.md 3.4): the explicit transition finish is armed
 // here (long-press SAVE during OVERLAP) and executes at the next 1-bar
 // quantization boundary in considerLaunchEvent(). Returns whether the finish
 // is armed; false means playback is inactive, so no boundary would ever
@@ -2488,7 +2488,7 @@ traverseClips:
 				cancelAllLaunchScheduling();
 				lastSectionArmed = REALLY_OUT_OF_RANGE;
 
-				// Crossload (DESIGN-dj-mode.md 7.5): graft instead of hard swap.
+				// Crossload (DESIGN-song-transition-mode.md 7.5): graft instead of hard swap.
 				// Legacy playback continues untouched — no resetPlayPos, no
 				// re-arming. On rejection the hard swap below runs (DESIGN 4.4).
 				if (attemptCrossloadGraft(currentSong, preLoadedSong)) {
@@ -2523,7 +2523,7 @@ traverseClips:
 				return swappedSong;
 			}
 
-			// Or the armed transition finish (DESIGN-dj-mode.md 3.4). ORDER MATTERS
+			// Or the armed transition finish (DESIGN-song-transition-mode.md 3.4). ORDER MATTERS
 			// (D5 fix, revised per review): launch still-armed clips FIRST — the
 			// state is still OVERLAP (lock policy allows unlocked tracks) and the
 			// arming is intact; runCrossloadFinish afterwards transitions to

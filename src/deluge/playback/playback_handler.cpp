@@ -164,7 +164,7 @@ void PlaybackHandler::routine() {
 		endPlayback();
 	}
 
-	// D4 finish tail (DESIGN-dj-mode.md 3.4): forced legacy teardown once the
+	// D4 finish tail (DESIGN-song-transition-mode.md 3.4): forced legacy teardown once the
 	// 2 s tail window has elapsed. Runs on every audio render, independent of
 	// the playback clock, so the teardown also fires when nothing plays.
 	crossloadFinishRoutine();

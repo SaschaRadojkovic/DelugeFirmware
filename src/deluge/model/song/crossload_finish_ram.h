@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-/// HW-12 (DESIGN-dj-mode.md 7.6, Nutzer-Entscheidung 2026-11-17): the
+/// HW-12 (DESIGN-song-transition-mode.md 7.6, Nutzer-Entscheidung 2026-11-17): the
 /// finish via long-press SAVE must never silently run into an
 /// internal-RAM wall. The failure signature (archived sysex log
 /// 2026-11-17): internal free at load time dropped to ~2 KiB, the finish

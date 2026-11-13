@@ -1,7 +1,7 @@
 #pragma once
 
-/// Runtime state of a Transition Load Mode (DJ-mode) song crossload.
-/// The semantics are frozen in DESIGN-dj-mode.md (D0). This state machine is
+/// Runtime state of one Song Transition Mode crossload.
+/// The semantics are frozen in DESIGN-song-transition-mode.md (D0). This state machine is
 /// deliberately independent of hardware, UI and production transfers: it only
 /// tracks which phase a crossload is in and which phase changes are legal.
 enum class CrossloadState {
@@ -38,10 +38,10 @@ public:
 	 * Everything else is rejected, in particular:
 	 *   - a transition to the current state
 	 *   - OVERLAP or COMPLETING -> FAILED: a failure after the commit has started is a
-	 *     program error, not a representable state (DESIGN-dj-mode.md 4.4)
+	 *     program error, not a representable state (DESIGN-song-transition-mode.md 4.4)
 	 *   - OVERLAP -> NONE: finishing must go through COMPLETING
 	 *   - any transition out of COMPLETING other than to NONE: no rollback
-	 *   - any transition out of FAILED: FAILED is terminal (DESIGN-dj-mode.md 3.3)
+	 *   - any transition out of FAILED: FAILED is terminal (DESIGN-song-transition-mode.md 3.3)
 	 */
 	bool transition(CrossloadState target);
 

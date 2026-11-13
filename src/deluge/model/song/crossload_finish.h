@@ -2,7 +2,7 @@
 
 class Song;
 
-/// D4 finish (DESIGN-dj-mode.md 3.4): boundary sequence, tail teardown and
+/// D4 finish (DESIGN-song-transition-mode.md 3.4): boundary sequence, tail teardown and
 /// completion of the explicit transition finish. The trigger arms the finish
 /// (`Session::armCrossloadFinish`); the sequence runs here at the armed
 /// quantization boundary, the forced teardown of the legacy tracks runs at
