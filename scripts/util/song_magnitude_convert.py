@@ -876,7 +876,9 @@ def format_report_header(src_dir, dst_dir, target_mag, move, jobs, moves_path, m
         "  Source (read-only): %s" % src_dir,
         "  Destination:        %s%s" % (dst_dir, "" if move else " (dry-run: nothing written)"),
         "  Target magnitude:   %d" % target_mag,
-        "  Moves map:          %s (%d entries, map_duplicate_keys=%d)" % (moves_path, map_entries, map_duplicates),
+        "  Moves map:          %s (%d entries, map_duplicate_keys=%d)"
+        % (moves_path if moves_path else "not given - KREIS-<n>/ prefix stripped",
+           map_entries, map_duplicates),
         "  Jobs:               %d" % jobs,
         "",
     ]
@@ -899,7 +901,9 @@ def copy_to_dest(record, src_dir, dst_dir, move, mode, new_text=None):
 
 
 def run_convert(src_dir, dst_dir, target_mag, move, jobs, moves_path, keep_rejected=False):
-    src_dir, dst_dir, moves_path = Path(src_dir), Path(dst_dir), Path(moves_path)
+    src_dir, dst_dir = Path(src_dir), Path(dst_dir)
+    # moves_path may be None (no map given): build_reverse_map then yields an
+    # empty map and map_destination_rel falls back to stripping KREIS-<n>/.
     reverse_map, map_duplicates = build_reverse_map(moves_path)
     files = scan_song_files(src_dir)
     serialized = ["%s\t%s" % (kreis, orig) for kreis, orig in reverse_map.items()]

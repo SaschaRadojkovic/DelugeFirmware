@@ -466,6 +466,17 @@ def test_move_restores_original_paths_and_converts(tmp_path):
     assert (dst / "conversion-report.txt").is_file()
 
 
+def test_without_a_moves_map_the_kreis_prefix_is_stripped(tmp_path, capsys):
+    # The map is one user's private library state and is not shipped, so the
+    # fallback (strip the leading KREIS-<n>/) has to work on its own.
+    src = tmp_path / "src"
+    make_tree(src, {"KREIS-2/GENRE/a.XML": song_text(2)})
+    dst = tmp_path / "dst"
+    assert smc.main([str(src), str(dst), "--move"]) == 0
+    assert (dst / "GENRE/a.XML").is_file()
+    assert "not given" in capsys.readouterr().out
+
+
 def test_move_does_not_overwrite_and_reports_conflict(tmp_path):
     src = tmp_path / "src"
     make_tree(src, {"KREIS-2/g/x.XML": song_text(2, 'xZoom="1536"')})
