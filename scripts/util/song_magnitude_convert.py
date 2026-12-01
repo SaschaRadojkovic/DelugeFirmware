@@ -157,7 +157,6 @@ K_MAX_SEQUENCE_LENGTH = 1610612736
 BPM_SAMPLES_FACTOR = 110250.0
 BPM_TOLERANCE = 0.01
 PLAUSIBLE_TICK_MAX = 10_000_000
-MOVES_MAP_DEFAULT = Path(__file__).resolve().parents[2] / "docs/library-moves/moves.txt"
 
 NOTE_BLOB_TAGS = ("noteDataWithSplitProb", "noteDataWithIteranceAndFill",
                   "noteDataWithLift", "noteData")
@@ -633,11 +632,11 @@ def collect_sync_values(text):
 
 
 def build_reverse_map(moves_path):
-    """KREISPFAD -> ORIGINALPFAD from moves.txt, plus the duplicate-key count.
+    """KREISPFAD -> ORIGINALPFAD from a moves map, plus the duplicate-key count.
 
-    moves.txt carries stale flat entries (moves.txt:8 SONG272C.xml vs. the real
-    KREIS-2/CHILL-120-129-05/SONG272C.xml at moves.txt:423): the last entry wins
-    and the count is reported so such collisions stay visible.
+    A map can carry stale flat entries next to the real KREIS path of the same
+    file name: the last entry wins, and the number of such collisions is
+    reported so they stay visible.
     """
     reverse = {}
     duplicates = 0
@@ -1022,8 +1021,9 @@ def main(argv=None):
     parser.add_argument("--jobs", type=int, default=1, help="parallel workers (default 1)")
     parser.add_argument("--verify", nargs=2, metavar=("SRC_DIR", "DST_DIR"),
                         help="verify a converted copy against the invariants and exit")
-    parser.add_argument("--moves-map", default=str(MOVES_MAP_DEFAULT),
-                        help="moves.txt (ORIGINALPFAD\\tKREISPFAD) used to restore original paths")
+    parser.add_argument("--moves-map", default=None,
+                        help="map file (ORIGINALPFAD\\tKREISPFAD, one per line) used to restore "
+                             "original paths; without it the leading KREIS-<n>/ prefix is stripped")
     args = parser.parse_args(argv)
 
     if args.verify:

@@ -15,15 +15,16 @@
 ///
 /// Only the INTERNAL region decides. Evidence from the archived device
 /// session, per transition (internal / stealable free at preflight, finish
-/// failures):
-///   A->B    505 KiB / 64 MB -> 0
-///   A->B    502 KiB / 46 MB -> 0
-///   B->C         594 KiB / 46 MB -> 0
-///   B->C         523 KiB / 44 MB -> 0
-///   C->SONG522          259 KiB / 44 MB -> 0
-///   E->F      2.3 KiB / 20 MB -> 63   <- the "zzzt"
-///   F->G    456 KiB / 10,7 MB -> 0
-///   G->H  524 KiB / 47 KB -> 0
+/// failures). The song names are anonymised (A-H); the mapping stays in the
+/// author's working copy.
+///   A->B   505 KiB / 64 MB -> 0
+///   A->B   502 KiB / 46 MB -> 0
+///   B->C   594 KiB / 46 MB -> 0
+///   B->C   523 KiB / 44 MB -> 0
+///   C->D   259 KiB / 44 MB -> 0
+///   E->F   2.3 KiB / 20 MB -> 63   <- the "zzzt"
+///   F->G   456 KiB / 10,7 MB -> 0
+///   G->H   524 KiB / 47 KB -> 0
 /// A large stealable region did NOT prevent the failure (20 MiB were free
 /// and still unusable, because the playing songs hold it), and a nearly
 /// empty stealable region did not cause one (47 KiB, clean finish). So a
