@@ -1,5 +1,20 @@
 # Deluge Community Firmware
 
+> **This fork carries one experimental feature: Song Transition Mode.** Everything else is
+> the official community firmware at the `v1.3.0` tag. Not endorsed or tested by Synthstrom —
+> if you only want firmware, use the official project (https://delugecommunity.com/).
+>
+> Load the next song **while the current one keeps playing** and hand over at the next bar
+> line instead of doing a silent hard swap. Off by default:
+> `Settings > Community Features > Song Transition Mode`.
+>
+> * Feature and its limits: [`SONG-TRANSITION-MODE.md`](./SONG-TRANSITION-MODE.md)
+> * Why it is built this way: [`DESIGN-song-transition-mode.md`](./DESIGN-song-transition-mode.md)
+> * Open problems are filed as issues here rather than left silent
+> * Prebuilt binary: latest release on this repo (SD-card flashing only)
+> * Card tooling from the same work: `scripts/util/song_sorter.py`,
+>   `scripts/util/song_magnitude_convert.py`
+
 ## Dear Deluge owners
 If you want to start using the community firmware please visit https://delugecommunity.com/ for all relevant details.
 
