@@ -13,7 +13,8 @@ Usage:
   sysex_log.py [--port SUBSTR] [--out FILE] [--all]
                                       SUBSTR filters ports (default: deluge)
 
-Needs `mido` (pip install mido); use any interpreter that has it.
+Needs `mido` (pip install mido). Run it with any interpreter that has mido
+importable, e.g. a dedicated venv.
 """
 
 import argparse

@@ -7,7 +7,7 @@ describe crossload_finish_ram("CrossloadFinishRam (HW-12 warn-before-finish)", $
 
 	it("does not warn at the internal values of healthy transitions", _ {
 		// Every clean transition in the archived device session, lowest first:
-		// 259 KiB (C->SONG522) up to 594 KiB (B->C).
+		// 259 KiB (transition C->D) up to 594 KiB (B->C).
 		expect(crossload::shouldWarnBeforeFinish(259280)).to_equal(false);
 		expect(crossload::shouldWarnBeforeFinish(455796)).to_equal(false);
 		expect(crossload::shouldWarnBeforeFinish(524400)).to_equal(false);
@@ -15,7 +15,7 @@ describe crossload_finish_ram("CrossloadFinishRam (HW-12 warn-before-finish)", $
 	});
 
 	it("warns at the internal value of the crackling transition", _ {
-		// E 26.11.25 -> F 28.5.24 3: int_free=2332 with 20 MiB
+		// The failing transition (E->F): int_free=2332 with 20 MiB
 		// still "free" in the stealable region, and 63 new-head failures.
 		expect(crossload::shouldWarnBeforeFinish(2332)).to_equal(true);
 		expect(crossload::shouldWarnBeforeFinish(0)).to_equal(true);

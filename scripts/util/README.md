@@ -122,9 +122,10 @@ Rejects (file untouched unless `--keep-rejected`): `lossy_downscale`,
 that is plausible at two strides), `legacy_note_xml` (pre-V1.4
 `<notes><note pos= length= /></notes>`), `tempo_missing`, `tempo_precision`.
 
-KREIS paths are resolved back to the original layout through
-`docs/library-moves/moves.txt` (`--moves-map` to override); the
-report shows `map_duplicate_keys=N` for KREIS keys that appear more than once
+KREIS paths are resolved back to the original layout through a map file given
+with `--moves-map` (one `ORIGINALPATH<TAB>KREISPATH` pair per line); without it
+the leading `KREIS-<n>/` prefix is stripped. The report shows
+`map_duplicate_keys=N` for KREIS keys that appear more than once
 (last entry wins). A file is never written when its target path already exists
 or when two sources map to the same target (`conflict`).
 
