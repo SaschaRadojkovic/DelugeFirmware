@@ -580,11 +580,11 @@ def test_verify_reports_an_unparseable_blob_instead_of_crashing(tmp_path):
 def test_moves_map_duplicate_keys_are_reported(tmp_path, capsys):
     # moves.txt has stale flat entries besides the real KREIS ones.
     src = tmp_path / "src"
-    make_tree(src, {"KREIS-2/CHILL-120-129-05/SONG272C.XML": song_text(2)})
+    make_tree(src, {"KREIS-2/GENRE-120-129-05/SONG272C.XML": song_text(2)})
     moves = write_moves(
         tmp_path,
-        ["SONG272C.xml\tKREIS-2/CHILL-120-129-05/SONG272C.XML",
-         "CHILL-120-129-05/SONG272C.XML\tKREIS-2/CHILL-120-129-05/SONG272C.XML"],
+        ["SONG272C.xml\tKREIS-2/GENRE-120-129-05/SONG272C.XML",
+         "GENRE-120-129-05/SONG272C.XML\tKREIS-2/GENRE-120-129-05/SONG272C.XML"],
     )
     assert smc.main([str(src), str(tmp_path / "dst"), "--moves-map", str(moves)]) == 0
     assert "map_duplicate_keys=1" in capsys.readouterr().out
