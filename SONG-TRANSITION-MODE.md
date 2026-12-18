@@ -73,7 +73,9 @@ default, `--move` to execute; double-click wrappers per OS:
 ## Known Issues
 
 (All tracked as issues in this repo; the HW-nn labels below are the issue
-numbers on the original test log.)
+numbers on the original test log. Resolved issues - among them the locked-track
+display and the instant-start resync, fixes `cabc82e` and `abff397`, both
+verified on hardware around 2026-11-16 - stay listed in the closed issues.)
 
 ### 1. MIDI-transpose song freezes the load (HW-8, open)
 
@@ -96,56 +98,10 @@ layouts are an explicit reject. Grid songs can always be loaded (normal swap),
 you just cannot transition into them from a rows song. Grid transitions are a
 post-V1 candidate.
 
-### 3. Loaded (locked) tracks light up green — activation only on second press (HW-9, open)
-
-**Symptom:** after the graft into OVERLAP, tracks of the new song are indeed
-silent and launch-locked, but a track that was **not saved as muted** lights up
-**green**. The display shows the saved state instead of the actual lock state —
-correct would be all new tracks red (or dimmed). To start the track you have to
-press **twice**: the first press switches to red (toggle to inactive), only the
-second press actually activates and plays the track.
-
-**Assessment:** display/toggle-sequence problem, not an audio problem (the lock
-policy itself works correctly — the track really is silent). Related to HW-3
-(locked tracks not dimmed) and the known `activeIfNoSolo` behavior. **Status:
-fix on this branch (`cabc82e`), hardware re-test pending.** Originally found on
-an earlier test build of this branch (2026-11-17).
-
-### 4. Clip cursors run per-track inconsistently during OVERLAP (HW-10, open)
-
-**Symptom:** after loading in transition mode (OVERLAP, before the finish), the
-running-light cursors of the tracks run **inconsistently** — some tracks count
-backwards, some forwards.
-
-**Assessment:** originally found on an earlier test build of this branch
-(2026-11-17), initially without analysis. Notable is that the graft takes
-clips over unchanged (only the section is re-routed) and the new clips are
-never started during OVERLAP — their position may therefore be undefined.
-Whether the cursor direction is also **audibly** wrong (actual playback
-position) or **only the display** was the decisive next test: activate a track
-and watch whether the cursor then runs correctly.
-**Status: fix on this branch (`cabc82e`), hardware re-test pending — root cause
-found.**
-
-### 5. SHIFT + Mute during OVERLAP: new track starts off-phase (HW-11, fixed & verified)
-
-**Symptom:** pressing the new track's Mute/track button **normally** starts it
-quantized in the bar — everything stays in sync. With **SHIFT + Mute**
-(instant start) it starts **off-phase**; only stop and a fresh play on the
-transport bring clean synchronization again.
-
-**Assessment:** originally found on an earlier test build of this branch
-(2026-11-17), initially without analysis. The SHIFT path uses the upstream
-"late start", i.e. start at the current tick instead of on the grid. For clips
-that were only just taken over (grafted) into the running song, the anchor to
-the current session bar apparently is missing. **Status: fixed on this branch
-(`abff397`, re-sync on instant activation) and verified on hardware
-(2026-12-18): SHIFT + Mute now starts the grafted track in phase.**
-
 ## References
 
 - `DESIGN-song-transition-mode.md` — full design semantics, invariants, phases
-- Known-issue history (HW-3, HW-6, HW-8, HW-9, HW-10, HW-11, HW-12, HW-14) is
-  tracked as issues in this repo
+- The issue tracker of this repo holds the full history of reported hardware
+  problems (HW-3 … HW-14), open and closed
 - `src/deluge/model/song/crossload_*.cpp` — implementation
   (preflight, plan, graft, transfer, finish, lock policy)
