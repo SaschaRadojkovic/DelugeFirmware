@@ -1,7 +1,9 @@
 # Deluge Community Firmware
 
 > **This fork carries one experimental feature: Song Transition Mode.** Everything else is
-> the official community firmware at the `v1.3.0` tag. Not endorsed or tested by Synthstrom —
+the official community firmware at current upstream `main` (1.4 development line,
+> as of 2026-12-18; the `release/song-transition-mode` branch keeps the tested
+> `v1.3.0` line). Not endorsed or tested by Synthstrom —
 > if you only want firmware, use the official project (https://delugecommunity.com/).
 >
 > Load the next song **while the current one keeps playing** and hand over at the next bar
