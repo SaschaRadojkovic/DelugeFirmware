@@ -107,10 +107,11 @@ not yet separated — that is the next test.
 
 ### 3. Transition never enters OVERLAP with a very long-bar song (HW-16, open)
 
-**Symptom:** very rarely - seen once in roughly 1600 projects so far - when
-the playing song has very long bars, the transition does not move into
-OVERLAP after being accepted. Pressing Stop and then Play on the transport
-makes it continue with the new song.
+**Symptom:** very rarely - in a library of about 1600 projects, with roughly
+half of them actually played through with the feature so far, there are
+probably 2 or 3 where it shows - when the playing song has very long bars,
+the transition does not move into OVERLAP after being accepted. Pressing Stop
+and then Play on the transport makes it continue with the new song.
 
 **Assessment:** not analyzed. The graft is scheduled at the next bar
 boundary, so the bar length of the playing song is the obvious lead - but
