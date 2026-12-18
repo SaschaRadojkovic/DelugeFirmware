@@ -451,6 +451,10 @@ runtime flags needed to interpret it.
    No cancelling: after load start, old parts are already culled/unloaded
    (architecturally no clean way back — verified on hardware 2026-10-07).
    Stop + normal LOAD always remains the free path.
+   (History note: this reject dialog was implemented (528ffa7) and later
+   removed by decision (1163b61): rejections now fall back to the normal hard
+   swap silently, as described in SONG-TRANSITION-MODE.md; the KREIS folder
+   sort makes the dialog obsolete.)
 4. After graft:
    - legacy tracks clearly marked
    - new locked tracks dimmed with mute/lock state

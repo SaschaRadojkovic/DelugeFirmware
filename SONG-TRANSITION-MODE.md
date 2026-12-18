@@ -89,7 +89,23 @@ inactive clip (or without a transpose track) the load runs cleanly. Status:
 transpose tracks active in legacy songs when a transition is coming (mute or
 remove the clip).
 
-### 2. Session → Grid: transition does not work (design limit V1)
+### 2. Transition popups sometimes not shown (HW-15, open)
+
+**Symptom:** some of the popups added by this feature ("Transition ready" at
+the graft, "Can't save during transition" on a SAVE tap, the low-RAM finish
+warning) sometimes do not appear on screen. The underlying function still
+works (finish arms, save stays blocked, the warning applies).
+
+**Assessment:** not analyzed. Known from the code: regular popups go through
+the upstream popup channel with the default 3 flashes (`display.h`), the
+low-RAM message explicitly passes `numFlashes=0` to persist; the SAVE handling
+only reacts when no other UI mode or Shift modifier is active (the debug build
+has `xla-save-press-ignored` prints exactly for that case). Whether the miss
+is the flash/display channel replacing popups or the input being swallowed is
+not yet separated — that is the next test.
+**Status: open, needs a repro description** (which popup, in which situation).
+
+### 3. Session → Grid: transition does not work (design limit V1)
 
 Songs with **different session layouts** (rows vs. grid) are rejected by the
 preflight with `SESSION_LAYOUT_MISMATCH` — the transition falls back to a
