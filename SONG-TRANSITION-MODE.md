@@ -127,7 +127,7 @@ and watch whether the cursor then runs correctly.
 **Status: fix on this branch (`cabc82e`), hardware re-test pending — root cause
 found.**
 
-### 5. SHIFT + Mute during OVERLAP: new track starts off-phase (HW-11, open)
+### 5. SHIFT + Mute during OVERLAP: new track starts off-phase (HW-11, fixed & verified)
 
 **Symptom:** pressing the new track's Mute/track button **normally** starts it
 quantized in the bar — everything stays in sync. With **SHIFT + Mute**
@@ -138,9 +138,9 @@ transport bring clean synchronization again.
 (2026-11-17), initially without analysis. The SHIFT path uses the upstream
 "late start", i.e. start at the current tick instead of on the grid. For clips
 that were only just taken over (grafted) into the running song, the anchor to
-the current session bar apparently is missing. **Status: fix on this branch
-(`abff397`, re-sync on instant activation; build + tests green), hardware
-re-test pending.**
+the current session bar apparently is missing. **Status: fixed on this branch
+(`abff397`, re-sync on instant activation) and verified on hardware
+(2026-12-18): SHIFT + Mute now starts the grafted track in phase.**
 
 ## References
 
