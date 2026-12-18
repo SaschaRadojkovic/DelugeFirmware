@@ -1,152 +1,151 @@
-# Song Transition Mode (Transition Load) — Funktionsweise & Known Issues
+# Song Transition Mode (Transition Load) — How it works & Known Issues
 
-Dieses Feature-Repo baut auf der Deluge Community Firmware auf und ergänzt
-einen **Song Transition Mode**: Während der aktuelle Song läuft, wird der nächste Song
-geladen und „ingrafted" — der DJ kann den nächsten Track starten, ohne dass
-das Set kurz innehält (kein kompletter Song-Swap mit Stille).
+This feature repo builds on the Deluge community firmware and adds a
+**Song Transition Mode**: while the current song keeps playing, the next song
+is loaded and "ingrafted" — you start the next track without the set briefly
+stopping (no full song swap with silence).
 
-Technische Grundlage: `DESIGN-song-transition-mode.md` (Semantik & Invarianten).
+Technical basis: `DESIGN-song-transition-mode.md` (semantics & invariants).
 
-## Wie es funktioniert
+## How it works
 
-### Ablauf einer Transition
+### The sequence of one transition
 
-1. **Opt-in + aktiver Clock:** Der Transition Load Mode muss aktiviert sein
-   und der Song muss spielen (Clock läuft).
-2. **Song wählen & laden:** Im Song-Browser den nächsten Song laden. Die
-   Firmware prüft vor dem Load (**Preflight**, `src/deluge/model/song/crossload_plan.cpp`):
-   - aktueller Song spielt im **Session-Modus** (kein Arrangement)
-   - keine Arrangement-Playback/Recording, keine Track-Recording/Overdub
-   - **gleiche Tick-Magnitude** (→ die KREIS-Kreise, s. u.)
-   - **gleiches Session-Layout** (Rows ↔ Rows, Grid ↔ Grid)
-   - genug freie Section-IDs für die neuen Sections
-   - RAM-Reserve des neuen Songs passt in den größten freien Block
-3. **Graft am Takt-Boundary:** Bei Accept wird der neue Song zum nächsten
-   Takt-Grenze (Quantisierung) „ingrafted" — beide Songs sind geladen, die
-   Übergabe passiert nahtlos.
-4. **OVERLAP:** Beide Songs koexistieren. Die Tracks des neuen Songs sind
-   dabei **gesperrt/stumm, bis sie aktiviert werden** (Design: nichts
-   startet ungefragt). Man kann z. B. den neuen Bass-Sound aktivieren,
-   während die alten Drums weiterlaufen.
-5. **Finish:** **Long-press SAVE** während des OVERLAP armiert den Finish
-   und löst ihn am nächsten Takt-Boundary aus. **Tempo:** dabei den
-   **TEMPO-Button gedrückt halten**, wenn das Tempo des vorherigen
-   (Legacy-)Tracks behalten werden soll (Preserve-Tempo, gleiche
-   Konvention wie beim normalen Song-Load). Ohne TEMPO übernimmt der
-   neue Song sein eigenes Tempo. Am Boundary:
-   - alte (Legacy-)Spuren werden nach einem **2-Sekunden-Tail** (Ausklingen)
-     stillgelegt und das alte Song-Objekt aufgeräumt,
-   - globaler Zustand wird übernommen (Tempo je Preserve-Tempo, Swing,
-     Key, Name, Global-FX/Reverb),
-   - danach ist wieder normaler Save möglich.
+1. **Opt-in + running clock:** the mode must be enabled and the song must be
+   playing (clock running).
+2. **Pick a song & load:** load the next song in the song browser. The
+   firmware checks before the load (**preflight**,
+   `src/deluge/model/song/crossload_plan.cpp`):
+   - current song plays in **session mode** (not arrangement)
+   - no arrangement playback/recording, no track recording/overdub
+   - **same tick magnitude** (→ the KREIS folders, see below)
+   - **same session layout** (rows ↔ rows, grid ↔ grid)
+   - enough free section IDs for the new sections
+   - the new song's RAM requirement fits into the largest free block
+3. **Graft at the bar boundary:** on accept, the new song is "ingrafted" at
+   the next bar boundary (quantized) — both songs are loaded and the handover
+   happens seamlessly.
+4. **OVERLAP:** both songs coexist. Tracks of the new song stay
+   **launch-locked and fully silent until you enable them** (design: nothing
+   starts on its own). You can, for example, enable the new bass sound while
+   the old drums keep running.
+5. **Finish:** **long-press SAVE** during OVERLAP arms the finish and triggers
+   it at the next bar boundary. **Tempo:** keep the **TEMPO button held** while
+   doing so if the previous (legacy) tracks' tempo should be preserved
+   (preserve-tempo, same convention as a normal song load). Without TEMPO the
+   new song takes its own tempo. At the boundary:
+   - legacy tracks are silenced after a **2 second tail** (ring-out) and the
+     old song object is cleaned up,
+   - global state is transferred (tempo per preserve-tempo, swing, key, name,
+     global FX/reverb),
+   - normal saving is possible again.
 
-### Abbruch / Ablehnung
+### Abort / rejection
 
-Wird der Preflight abgelehnt (z. B. unterschiedliche Magnitude, Layout-
-Mismatch), fällt der Load **stumm auf den normalen Hard-Swap** zurück
-(upstream-Verhalten): Der alte Song wird komplett ersetzt, neuer Song wird
-frisch geladen. Es gibt keinen Rückweg mehr, sobald der Load gestartet ist.
+If the preflight rejects the load (e.g. different magnitude, layout mismatch),
+the load **silently falls back to the normal hard swap** (upstream behavior):
+the old song is fully replaced, the new song is loaded fresh. There is no way
+back once the load has started.
 
-## Die drei Kreise (KREIS-1 / KREIS-2 / KREIS-3)
+## The three circles (KREIS-1 / KREIS-2 / KREIS-3)
 
-Deluge-Songs speichern eine **Tick-Magnitude** (`inputTickMagnitude` im
-Song-XML, als Attribut im `<song>`-Tag). Sie definiert die zeitliche
-Auflösung der Song-World. **Transition funktioniert nur zwischen Songs mit
-gleicher Magnitude** — deshalb die drei Kompatibilitäts-Kreise:
+Deluge songs store a **tick magnitude** (`inputTickMagnitude` in the song XML,
+as an attribute of the `<song>` tag). It defines the time resolution of the
+song world. **Transitions only work between songs with the same magnitude** —
+hence the three compatibility circles:
 
-| Kreis | Magnitude | Bedeutung |
-|-------|-----------|-----------|
-| `KREIS-1` | 1 | feine Tick-Basis |
-| `KREIS-2` | 2 | **Firmware-Default** (Songs ohne Tag laden als 2) |
-| `KREIS-3` | 3 | grobe Tick-Basis |
+| Circle | Magnitude | Meaning |
+|--------|-----------|---------|
+| `KREIS-1` | 1 | fine tick basis |
+| `KREIS-2` | 2 | **firmware default** (songs without the tag load as 2) |
+| `KREIS-3` | 3 | coarse tick basis |
 
-Songs mit anderen Werten („Exoten", z. B. −1 oder 5) gehören in keinen
-Kreis. Innerhalb eines KREIS-Ordners ist jeder Song-Pair-Load
-magnitude-seitig transition-fähig; Ordnerwechsel = maximal 1 geplanter
-Hard-Swap.
+Songs with other values ("exotics", e.g. −1 or 5) belong to no circle. Within
+one KREIS folder every song pair is transition-capable magnitude-wise;
+switching folders means at most one planned hard swap.
 
-**Tool:** `scripts/util/song_sorter.py` scannt die `SONGS/`-Verzeichnisse
-einer Deluge-Karte und sortiert/listet die Songs in die KREIS-Ordner
-(Dry-run-Standard, `--move` zum Ausführen; Doppelklick-Wrapper pro OS:
-`song-transition-songs.command` / `song-transition-songs.bat` / `song-transition-songs.sh`). Details:
-`scripts/util/README.md`.
+**Tool:** `scripts/util/song_sorter.py` scans the `SONGS/` directories of a
+Deluge card and sorts/lists the songs into the KREIS folders (dry-run by
+default, `--move` to execute; double-click wrappers per OS:
+`song-transition-songs.command` / `song-transition-songs.bat` /
+`song-transition-songs.sh`). Details: `scripts/util/README.md`.
 
 ## Known Issues
 
-### 1. MIDI-Transpose-Song friert den Load (HW-8, offen)
+(All tracked as issues in this repo; the HW-nn labels below are the issue
+numbers on the original test log.)
 
-**Symptom:** Wird ein Song geladen, dessen Legacy-Song einen **aktiven
-Clip auf einem Track mit MIDI-Transpose** enthält, friert die Deluge ein
-— es kommt ein **hohes Dauer-„Piiep"** (Single-Sample-Wiederholung,
-Symptom-Klasse SSI-Underrun). Der Freeze tritt **vor dem OVERLAP** auf,
-d. h. während der Load-/Präparationsphase bzw. am Graft-Boundary; den
-OVERLAP-Zustand erreicht die Transition in diesem Fall gar nicht.
-Mit inaktivem Clip (oder ohne Transpose-Track) läuft der Load sauber
-durch. Status: **offen, bewusst noch ohne Lösungssuche** — Details im
-`HANDOFF.md` (HW-8). **Workaround:** Transpose-Tracks in Legacy-Songs
-nicht aktiv lassen (Clip stummschalten/entfernen), wenn Transition-Loads
-kommen sollen.
+### 1. MIDI-transpose song freezes the load (HW-8, open)
 
-### 2. Session → Grid: Transition funktioniert nicht (Design-Limit V1)
+**Symptom:** loading a song whose legacy song contains an **active clip on a
+track with MIDI transpose** freezes the Deluge — a **high continuous "beep"**
+(single-sample repetition, SSI-underrun symptom class). The freeze happens
+**before OVERLAP**, i.e. during the load/preparation phase or at the graft
+boundary; in this case the transition never reaches OVERLAP at all. With an
+inactive clip (or without a transpose track) the load runs cleanly. Status:
+**open, deliberately not yet investigated.** **Workaround:** don't leave
+transpose tracks active in legacy songs when a transition is coming (mute or
+remove the clip).
 
-Songs mit **unterschiedlichem Session-Layout** (Rows vs. Grid) werden vom
-Preflight mit `SESSION_LAYOUT_MISMATCH` abgelehnt — die Transition schlägt
-ins **Hard-Swap** ab. Das ist **design-konform**: V1 unterstützt nur
-Session-Playback, gemischte Layouts sind bewusst reject. Grid-Songs kann
-man also immer laden (normaler Swap), aber nicht transition-fähig aus
-einem Rows-Song heraus wechseln. Grid-Transitionen sind ein Post-V1-
-Kandidat.
+### 2. Session → Grid: transition does not work (design limit V1)
 
-### 3. Geladene (gesperrte) Spuren leuchten grün — Aktivierung erst beim zweiten Druck (HW-9, offen)
+Songs with **different session layouts** (rows vs. grid) are rejected by the
+preflight with `SESSION_LAYOUT_MISMATCH` — the transition falls back to a
+**hard swap**. This is **by design**: V1 only supports session playback, mixed
+layouts are an explicit reject. Grid songs can always be loaded (normal swap),
+you just cannot transition into them from a rows song. Grid transitions are a
+post-V1 candidate.
 
-**Symptom:** Nach dem Graft ins OVERLAP sind die Spuren des neuen Songs
-zwar stumm und launch-gesperrt, aber eine Spur, die **nicht stumm
-gespeichert** war, leuchtet **grün**. Die Anzeige zeigt also den
-gespeicherten Zustand statt des tatsächlichen Lock-Zustands — korrekt
-wären alle neuen Spuren rot (bzw. gedimmt). Wer die Spur starten will,
-muss **zweimal** drücken: der erste Druck schaltet auf rot (Toggle ins
-Inaktive), erst der zweite Druck aktiviert die Spur wirklich und sie
-spielt.
+### 3. Loaded (locked) tracks light up green — activation only on second press (HW-9, open)
 
-**Einordnung:** Anzeig-/Toggle-Sequenz-Problem, kein Audio-Problem (die
-Lock-Policy selbst arbeitet korrekt — die Spur ist tatsächlich stumm).
-Verwandt mit HW-3 (Locked-Tracks nicht gedimt) und dem bekannten
-`activeIfNoSolo`-Verhalten. **Status: Fix im Branch** (`b2403848`), **Geräte-Test ausstehend**. Getestet auf `djmode-on-v1.3.0`-Basis
-(Nutzerbefund 2026-11-17).
+**Symptom:** after the graft into OVERLAP, tracks of the new song are indeed
+silent and launch-locked, but a track that was **not saved as muted** lights up
+**green**. The display shows the saved state instead of the actual lock state —
+correct would be all new tracks red (or dimmed). To start the track you have to
+press **twice**: the first press switches to red (toggle to inactive), only the
+second press actually activates and plays the track.
 
-### 4. Clip-Cursor laufen im OVERLAP spurweise unterschiedlich (HW-10, offen)
+**Assessment:** display/toggle-sequence problem, not an audio problem (the lock
+policy itself works correctly — the track really is silent). Related to HW-3
+(locked tracks not dimmed) and the known `activeIfNoSolo` behavior. **Status:
+fix on this branch (`cabc82e`), hardware re-test pending.** Originally found on
+an earlier test build of this branch (2026-11-17).
 
-**Symptom:** Nach dem Load im Übergangsmodus (OVERLAP, vor dem Finish)
-laufen die Lauflicht-Cursor der Spuren **uneinheitlich** — manche Spuren
-zählen rückwärts, manche vorwärts.
+### 4. Clip cursors run per-track inconsistently during OVERLAP (HW-10, open)
 
-**Einordnung:** Nutzerbefund auf `djmode-on-v1.3.0` (2026-11-17), **noch
-keine Analyse**. Auffällig ist, dass der Graft die Clips unverändert
-übernimmt (nur die Section wird umgebogen) und die neuen Clips im OVERLAP
-nie gestartet werden — ihre Position ist damit möglicherweise undefiniert.
-Ob die Cursor-Richtung auch **hörbar** falsch ist (echte Playback-Position)
-oder **nur die Anzeige**, ist der entscheidende nächste Test: Spur
-aktivieren und beobachten, ob der Cursor danach korrekt läuft.
-**Status: Fix im Branch** (`b2403848`), **Geräte-Test ausstehend** — Ursache gefunden (`TODO-23602a07`).
+**Symptom:** after loading in transition mode (OVERLAP, before the finish), the
+running-light cursors of the tracks run **inconsistently** — some tracks count
+backwards, some forwards.
 
-### 5. SHIFT + Mute im OVERLAP: neuer Track startet außerhalb der Phase (HW-11, offen)
+**Assessment:** originally found on an earlier test build of this branch
+(2026-11-17), initially without analysis. Notable is that the graft takes
+clips over unchanged (only the section is re-routed) and the new clips are
+never started during OVERLAP — their position may therefore be undefined.
+Whether the cursor direction is also **audibly** wrong (actual playback
+position) or **only the display** was the decisive next test: activate a track
+and watch whether the cursor then runs correctly.
+**Status: fix on this branch (`cabc82e`), hardware re-test pending — root cause
+found.**
 
-**Symptom:** Drückt man den Mute-/Track-Button des neuen Tracks **normal**,
-startet die Spur quantisiert im Takt — alles synchron. Mit **SHIFT + Mute**
-(Sofort-Start) startet sie **daneben**; erst Stop und erneutes Play auf dem
-Transport bringt saubere Synchronisation.
+### 5. SHIFT + Mute during OVERLAP: new track starts off-phase (HW-11, open)
 
-**Einordnung:** Nutzerbefund auf `djmode-on-v1.3.0` (2026-11-17), **noch
-keine Analyse**. Der SHIFT-Weg läuft über den Upstream-„late start“, also
-Start zum aktuellen Tick statt am Raster. Bei Clips, die erst kurz vorher in
-den laufenden Song übernommen (gegraftet) wurden, fehlt offenbar die
-Verankerung an den aktuellen Session-Takt. **Status: Fix im Branch** (`47bc689b`, Re-Sync bei Instant-Aktivierung; Build + Tests grün), **Geräte-Test ausstehend** (`TODO-25219806`).
+**Symptom:** pressing the new track's Mute/track button **normally** starts it
+quantized in the bar — everything stays in sync. With **SHIFT + Mute**
+(instant start) it starts **off-phase**; only stop and a fresh play on the
+transport bring clean synchronization again.
 
-## Referenzen
+**Assessment:** originally found on an earlier test build of this branch
+(2026-11-17), initially without analysis. The SHIFT path uses the upstream
+"late start", i.e. start at the current tick instead of on the grid. For clips
+that were only just taken over (grafted) into the running song, the anchor to
+the current session bar apparently is missing. **Status: fix on this branch
+(`abff397`, re-sync on instant activation; build + tests green), hardware
+re-test pending.**
 
-- `DESIGN-song-transition-mode.md` — vollständige Design-Semantik, Invarianten, Phasen
-- `HANDOFF.md` — Projektstand, offene Aufgaben, Known-Issue-Historie (HW-3, HW-6, HW-8, HW-9, HW-10, HW-11)
-- `KNOWLEDGE.md` — Build-/Testbefehle, Geräte-Rezepte (Flash, SysEx-Log), Songformat-Fakten, HW-Befund-Tabelle
-- `firmware_artifacts/magnitude-kreise-2026-10-07.md` — Scan der Song-Bibliothek
-- `src/deluge/model/song/crossload_*.cpp` — Implementierung
-  (Preflight, Plan, Graft, Transfer, Finish, Lock-Policy)
+## References
+
+- `DESIGN-song-transition-mode.md` — full design semantics, invariants, phases
+- Known-issue history (HW-3, HW-6, HW-8, HW-9, HW-10, HW-11, HW-12, HW-14) is
+  tracked as issues in this repo
+- `src/deluge/model/song/crossload_*.cpp` — implementation
+  (preflight, plan, graft, transfer, finish, lock policy)
