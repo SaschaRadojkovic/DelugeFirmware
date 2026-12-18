@@ -105,7 +105,21 @@ is the flash/display channel replacing popups or the input being swallowed is
 not yet separated — that is the next test.
 **Status: open, needs a repro description** (which popup, in which situation).
 
-### 3. Session → Grid: transition does not work (design limit V1)
+### 3. Transition never enters OVERLAP with a very long-bar song (HW-16, open)
+
+**Symptom:** very rarely - seen once in roughly 1600 projects so far - when
+the playing song has very long bars, the transition does not move into
+OVERLAP after being accepted. Pressing Stop and then Play on the transport
+makes it continue with the new song.
+
+**Assessment:** not analyzed. The graft is scheduled at the next bar
+boundary, so the bar length of the playing song is the obvious lead - but
+nothing is proven; most long-bar songs transition fine, so there is also a
+project-specific factor. The single affected project is the fastest repro
+lead.
+**Status: open.** Workaround: Stop + Play continues with the new song.
+
+### 4. Session → Grid: transition does not work (design limit V1)
 
 Songs with **different session layouts** (rows vs. grid) are rejected by the
 preflight with `SESSION_LAYOUT_MISMATCH` — the transition falls back to a
