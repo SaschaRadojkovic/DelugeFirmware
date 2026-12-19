@@ -4,6 +4,9 @@
 > the official community firmware at the `v1.3.0` tag. Not endorsed or tested by Synthstrom —
 > if you only want firmware, use the official project (https://delugecommunity.com/).
 >
+> **Compatibility:** This is the tested `v1.3.0`-based line. It is **not currently compatible
+> with Nightly or the current `main` branch**; the 1.4 development line is separate.
+>
 > Load the next song **while the current one keeps playing** and hand over at the next bar
 > line instead of doing a silent hard swap. Off by default:
 > `Settings > Community Features > Song Transition Mode`.

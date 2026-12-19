@@ -7,6 +7,9 @@ stopping (no full song swap with silence).
 
 Technical basis: `DESIGN-song-transition-mode.md` (semantics & invariants).
 
+**Compatibility:** This is the tested `v1.3.0`-based line. It is **not currently compatible
+with Nightly or the current `main` branch**; the 1.4 development line is separate.
+
 ## How it works
 
 ### The sequence of one transition
