@@ -10,6 +10,12 @@ Technical basis: `DESIGN-song-transition-mode.md` (semantics & invariants).
 **Compatibility:** This is the tested `v1.3.0`-based line. It is **not currently compatible
 with Nightly or the current `main` branch**; the 1.4 development line is separate.
 
+**Firmware tag:** `transition-mode-1.3.0-b85fac25` (binary version `c1.3.0`, firmware commit
+`b85fac25`).
+
+**Device status:** The `b85fac25` build was confirmed working by the user on device; the open
+issues below still apply.
+
 ## How it works
 
 ### The sequence of one transition

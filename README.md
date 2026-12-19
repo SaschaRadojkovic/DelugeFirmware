@@ -14,7 +14,7 @@
 > * Feature and its limits: [`SONG-TRANSITION-MODE.md`](./SONG-TRANSITION-MODE.md)
 > * Why it is built this way: [`DESIGN-song-transition-mode.md`](./DESIGN-song-transition-mode.md)
 > * Open problems are filed as issues here rather than left silent
-> * Prebuilt binary: latest release on this repo (SD-card flashing only)
+> * Firmware tag: `transition-mode-1.3.0-b85fac25` (SD-card flashing only)
 > * Card tooling from the same work: `scripts/util/song_sorter.py`,
 >   `scripts/util/song_magnitude_convert.py`
 
